@@ -1,0 +1,3736 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Fazendinha da Patota</title>
+<style>
+:root{
+  --bg:#0d1410;
+  --panel:#241c12;
+  --line:#4a3a24;
+  --gold:#f2c14e;
+  --gold-2:#ffe08a;
+  --text:#f6efdf;
+  --muted:#c4b79c;
+}
+
+*{ box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  margin:0;
+  overflow:hidden;
+  background:radial-gradient(circle at 50% 40%, #16231a, #0a100c 70%);
+  font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+  color:var(--text);
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:none;
+  overscroll-behavior:none;
+}
+
+#game{
+  position:fixed;
+  image-rendering:pixelated;
+  image-rendering:crisp-edges;
+  display:block;
+}
+
+#hud{ position:fixed; inset:0; pointer-events:none; z-index:10; }
+
+#topbar{
+  position:absolute; top:12px; left:12px; right:12px;
+  display:flex; gap:8px; align-items:center;
+}
+
+.chip{
+  display:flex; align-items:center; gap:7px;
+  background:rgba(18,25,19,.88);
+  border:2px solid #33402f;
+  box-shadow:0 3px 0 rgba(0,0,0,.45);
+  padding:6px 12px;
+  border-radius:8px;
+  font-size:14px;
+  font-weight:700;
+}
+.chip .ico{ font-size:15px; }
+.chip b{ letter-spacing:.3px; }
+.chip .sub{ color:var(--muted); font-size:11px; font-weight:700; }
+
+.chip .bar{
+  width:64px; height:8px; border-radius:4px;
+  background:rgba(0,0,0,.5);
+  border:1px solid rgba(255,255,255,.1);
+  overflow:hidden;
+}
+.chip.water .bar i{
+  display:block; height:100%; width:100%;
+  background:linear-gradient(90deg,#3f8fd0,#7fd3ff);
+  transition:width .12s linear;
+}
+.chip.level .bar i{
+  display:block; height:100%; width:0%;
+  background:linear-gradient(90deg,#e0a83a,#ffe08a);
+  transition:width .18s ease-out;
+}
+
+.grow{ flex:1; }
+
+.iconbtn{
+  pointer-events:auto;
+  width:38px; height:38px;
+  border-radius:8px;
+  border:2px solid #33402f;
+  box-shadow:0 3px 0 rgba(0,0,0,.45);
+  background:rgba(18,25,19,.88);
+  color:var(--text);
+  font-size:16px; font-weight:800;
+  cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:transform .08s, background .12s;
+}
+.iconbtn:hover{ background:#28362a; transform:translateY(-1px); }
+.iconbtn:active{ transform:translateY(1px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
+
+#toast{
+  position:absolute; top:64px; left:50%;
+  transform:translate(-50%,-6px);
+  background:rgba(20,16,10,.95);
+  color:var(--gold-2);
+  border:2px solid rgba(255,220,130,.28);
+  box-shadow:0 3px 0 rgba(0,0,0,.45);
+  padding:8px 16px;
+  border-radius:8px;
+  font-size:13px; font-weight:700;
+  opacity:0; pointer-events:none;
+  transition:opacity .18s, transform .18s;
+  max-width:90vw; text-align:center;
+  z-index:15;
+}
+#toast.show{ opacity:1; transform:translate(-50%,0); }
+
+#hotbar{
+  position:absolute; left:50%; bottom:40px;
+  transform:translateX(-50%);
+  display:flex; gap:8px;
+  pointer-events:auto;
+  z-index:11;
+}
+
+.slot{
+  position:relative;
+  width:68px; height:76px;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:1px;
+  background:rgba(18,25,19,.88);
+  border:2px solid #33402f;
+  box-shadow:0 4px 0 rgba(0,0,0,.45);
+  border-radius:10px;
+  color:var(--text);
+  cursor:pointer;
+  font-family:inherit;
+  transition:transform .08s, border-color .08s;
+}
+.slot:hover{ transform:translateY(-2px); }
+.slot.active{
+  border-color:var(--gold);
+  box-shadow:0 0 0 2px rgba(242,193,78,.25), 0 4px 0 rgba(0,0,0,.45);
+}
+.slot .key{ position:absolute; top:4px; left:6px; font-size:9px; color:var(--muted); font-weight:800; }
+.slot .emoji{ font-size:24px; line-height:1; margin-top:4px; }
+.slot .count{ font-size:11px; font-weight:800; color:var(--gold-2); }
+.slot .label{ font-size:9px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+.slot.empty{ opacity:.55; }
+.slot.empty .count{ color:#ff9b8a; }
+
+#hint{
+  position:absolute; left:50%; bottom:14px;
+  transform:translateX(-50%);
+  font-size:11px; font-weight:600;
+  color:rgba(246,239,223,.6);
+  white-space:nowrap;
+}
+
+#prompt{
+  position:fixed; left:0; top:0;
+  transform:translate(-50%,-100%);
+  background:rgba(20,16,10,.95);
+  color:var(--gold-2);
+  border:2px solid rgba(255,220,130,.28);
+  box-shadow:0 3px 0 rgba(0,0,0,.45);
+  padding:5px 10px;
+  border-radius:7px;
+  font-size:12px; font-weight:700;
+  white-space:nowrap;
+  pointer-events:none;
+  z-index:9;
+}
+#prompt.hidden{ display:none; }
+
+#floats{ position:fixed; inset:0; pointer-events:none; z-index:8; overflow:hidden; }
+.float{
+  position:fixed;
+  font-size:14px; font-weight:800;
+  color:var(--gold-2);
+  text-shadow:0 2px 0 #000, 0 0 8px rgba(0,0,0,.6);
+  animation:floatUp .95s ease-out forwards;
+  white-space:nowrap;
+}
+@keyframes floatUp{
+  0%{ opacity:0; transform:translate(-50%,-50%) scale(.8); }
+  15%{ opacity:1; transform:translate(-50%,-80%) scale(1); }
+  100%{ opacity:0; transform:translate(-50%,-190%) scale(1); }
+}
+
+/* ---------- Overlays e Painéis ---------- */
+.overlay{
+  position:fixed; inset:0; z-index:25;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(6,10,7,.68);
+  backdrop-filter:blur(2px);
+  padding:16px;
+  touch-action:auto;
+}
+.overlay.hidden{ display:none; }
+
+.panel{
+  width:min(640px,100%);
+  max-height:calc(100vh - 32px);
+  overflow-y:auto;
+  background:linear-gradient(180deg,#30251a,#1e1810);
+  border:3px solid #6b5330;
+  border-radius:14px;
+  box-shadow:0 0 0 3px #241b11, 0 8px 0 rgba(0,0,0,.5), 0 24px 50px rgba(0,0,0,.65);
+  padding:20px;
+  animation:pop .18s ease-out;
+  touch-action:pan-y;
+}
+@keyframes pop{
+  from{ transform:scale(.97); opacity:0; }
+  to{ transform:scale(1); opacity:1; }
+}
+.panel h2{
+  margin:0; font-size:21px; letter-spacing:.4px;
+  color:var(--gold-2);
+  text-shadow:0 2px 0 #000;
+  display:flex; align-items:center; gap:8px;
+}
+.panel-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; }
+.panel-foot{ margin:14px 0 0; font-size:11px; color:var(--muted); text-align:center; font-weight:600; }
+
+.close-x{
+  background:rgba(255,255,255,.08);
+  border:2px solid rgba(255,255,255,.15);
+  color:var(--text);
+  border-radius:8px;
+  width:32px; height:32px;
+  font-weight:800; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+.close-x:hover{ background:rgba(255,90,70,.25); border-color:#ff9b8a; }
+
+.shop-money{
+  background:rgba(242,193,78,.12);
+  border:2px solid rgba(242,193,78,.25);
+  padding:5px 12px; border-radius:8px;
+  font-weight:800; color:var(--gold-2); font-size:14px;
+  white-space:nowrap;
+}
+
+.seed-list{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.seed-card{
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+  border:2px solid rgba(242,193,78,.18);
+  border-radius:12px;
+  padding:12px 10px;
+  display:flex; flex-direction:column; align-items:center; gap:2px;
+  text-align:center;
+  transition:transform .1s, border-color .1s;
+}
+.seed-card:hover{ transform:translateY(-2px); border-color:var(--gold); }
+.seed-card .seed-emoji{ font-size:30px; line-height:1; }
+.seed-card h3{ margin:4px 0 0; font-size:15px; }
+.seed-card .seed-meta{ margin:0; font-size:11px; color:var(--muted); font-weight:600; }
+.seed-card .owned{ margin:4px 0 0; font-size:10px; color:var(--gold-2); font-weight:800; }
+.seed-card .buy{
+  margin-top:8px; width:100%;
+  padding:9px 6px;
+  border:none; border-radius:7px;
+  background:linear-gradient(180deg,#f5c95a,#e0a83a);
+  color:#3a2a0c; font-family:inherit; font-weight:800; font-size:12px;
+  cursor:pointer;
+  box-shadow:0 2px 0 #8f6414;
+}
+.seed-card .buy:hover:not(:disabled){ filter:brightness(1.06); transform:translateY(-1px); }
+.seed-card .buy:disabled{ opacity:.35; cursor:not-allowed; }
+.card-btns{ display:flex; flex-direction:column; gap:6px; width:100%; margin-top:8px; }
+.card-btns .buy{ margin-top:0; }
+.seed-card .buy.sell{
+  background:linear-gradient(180deg,#5aa85a,#3d7a3d);
+  box-shadow:0 2px 0 #245024;
+  color:#f0ffe8;
+}
+
+.build-list{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.build-item{
+  display:flex; align-items:center; gap:10px;
+  background:rgba(255,255,255,.04);
+  border:2px solid rgba(255,255,255,.08);
+  border-radius:10px;
+  padding:10px;
+  color:var(--text); font-family:inherit; text-align:left;
+  cursor:pointer;
+}
+.build-item:hover:not(:disabled){ background:rgba(255,255,255,.08); border-color:rgba(242,193,78,.35); }
+.build-item:disabled{ opacity:.4; cursor:not-allowed; }
+.build-item .bi-emoji{ font-size:22px; }
+.build-item .bi-main{ display:flex; flex-direction:column; flex:1; min-width:0; }
+.build-item .bi-main b{ font-size:13px; }
+.build-item .bi-main small{ font-size:10px; color:var(--muted); line-height:1.25; }
+.build-item .bi-price{ font-size:12px; font-weight:800; color:var(--gold-2); white-space:nowrap; }
+
+.upgrade-row{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin-top:12px; padding:10px 12px;
+  border:2px dashed rgba(255,255,255,.12);
+  border-radius:10px;
+}
+.upgrade-row b{ font-size:13px; }
+.upgrade-row .muted{ margin:2px 0 0; font-size:11px; color:var(--muted); }
+
+.controls{ list-style:none; padding:0; margin:0 0 12px; display:flex; flex-direction:column; gap:7px; font-size:13px; }
+kbd{
+  display:inline-block; min-width:20px;
+  padding:1px 5px; margin:0 2px;
+  border-radius:5px;
+  background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.14);
+  border-bottom-width:2px;
+  font-family:inherit; font-size:11px; font-weight:800; text-align:center;
+  color:var(--text);
+}
+.help-text{ color:var(--muted); font-size:13px; line-height:1.55; margin:0 0 16px; }
+.panel-actions{ display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.panel-actions button, .upgrade-row button{
+  padding:10px 16px;
+  border-radius:8px;
+  border:2px solid transparent;
+  font-family:inherit; font-weight:800; font-size:13px;
+  cursor:pointer;
+}
+button.primary{ background:linear-gradient(180deg,#f5c95a,#e0a83a); color:#3a2a0c; box-shadow:0 2px 0 #8f6414; }
+button.primary:disabled{ opacity:.35; cursor:not-allowed; }
+button.danger{ background:rgba(255,90,70,.12); color:#ff9b8a; border-color:rgba(255,90,70,.35); }
+
+/* ---------- Criar Personagem ---------- */
+.field-label{ display:block; font-size:12px; color:var(--muted); margin:10px 0 5px; font-weight:700; text-align:left; }
+#player-name{
+  width:100%; padding:11px 12px;
+  background:rgba(0,0,0,.3);
+  border:2px solid #4a3a24;
+  border-radius:8px;
+  color:var(--text);
+  font-family:inherit; font-size:15px; font-weight:700;
+  outline:none;
+}
+#player-name:focus{ border-color:var(--gold); }
+.gender-row{ display:flex; gap:8px; margin-bottom:8px; }
+.gender-btn{
+  flex:1; padding:12px 8px;
+  border-radius:8px; border:2px solid #4a3a24;
+  background:rgba(0,0,0,.25); color:var(--text);
+  font-family:inherit; font-weight:700; font-size:14px; cursor:pointer;
+}
+.gender-btn.selected{ border-color:var(--gold); background:rgba(242,193,78,.18); color:var(--gold-2); }
+#help b{ color:var(--gold-2); }
+
+/* ---------- Inventário e Calendário ---------- */
+.inv-content{ display:flex; flex-direction:column; gap:7px; }
+.inv-row{
+  display:flex; align-items:center; gap:10px;
+  background:rgba(255,255,255,.04);
+  border:2px solid rgba(255,255,255,.06);
+  border-radius:8px; padding:8px 12px;
+}
+.inv-row .ico{ font-size:19px; }
+.inv-row .name{ flex:1; font-weight:700; font-size:13px; }
+.inv-row .qtd{ color:var(--gold-2); font-weight:800; font-size:14px; }
+.inv-section{ font-size:11px; color:var(--muted); font-weight:800; margin:8px 0 2px; text-transform:uppercase; letter-spacing:.5px; }
+.cal-content{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.cal-day{
+  background:rgba(255,255,255,.04);
+  border:2px solid rgba(255,255,255,.06);
+  border-radius:8px; padding:8px; text-align:center;
+}
+.cal-day.hoje{ border-color:var(--gold); background:rgba(242,193,78,.14); }
+.cal-day .d{ font-size:11px; color:var(--muted); font-weight:700; }
+.cal-day .w{ font-size:22px; margin:2px 0; }
+.cal-day .n{ font-size:11px; font-weight:800; }
+
+/* ---------- Menus ---------- */
+.menu-main .panel{ width:min(440px,100%); text-align:center; }
+.menu-main .panel-head{
+  background:linear-gradient(180deg,rgba(242,193,78,.18),transparent);
+  border-radius:10px;
+  padding:14px;
+  margin-bottom:6px;
+}
+.menu-main .panel-head h2{ justify-content:center; font-size:25px; width:100%; }
+.menu-sub{ font-size:13px; color:var(--muted); margin:6px 0 14px; font-weight:600; }
+.menu-pause .panel{ width:min(400px,100%); text-align:center; }
+.panel-body{ display:flex; flex-direction:column; gap:10px; margin:14px 0; }
+.btn-large{
+  width:100%;
+  padding:14px 18px;
+  border-radius:10px;
+  border:2px solid #4a6b43;
+  background:linear-gradient(180deg,#3a5c38,#274226);
+  color:var(--text);
+  font-family:inherit; font-weight:800; font-size:16px;
+  cursor:pointer;
+  box-shadow:0 4px 0 rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.08);
+  transition:transform .08s, filter .12s;
+  text-shadow:0 1px 0 rgba(0,0,0,.4);
+}
+.btn-large:hover{ filter:brightness(1.15); transform:translateY(-2px); }
+.btn-large:active{ transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.5); }
+.play-btn{
+  background:linear-gradient(180deg,#ffd86b,#e8a52e);
+  color:#3a2a0c;
+  border-color:#c88a12;
+  box-shadow:0 4px 0 #8f6414, inset 0 2px 0 rgba(255,255,255,.35);
+  text-shadow:none;
+}
+.menu-pause .panel-actions{ display:flex; gap:10px; }
+.menu-pause .panel-actions .btn-large{ width:auto; flex:1; }
+
+/* Modal Informativo (substitui alert()) */
+.info-box-text{
+  font-size:14px; line-height:1.6; color:var(--text);
+  background:rgba(0,0,0,.25); padding:14px; border-radius:10px;
+  border:1px solid rgba(255,255,255,.08); white-space:pre-line;
+}
+
+/* ---------- Controles Mobile / Touch ---------- */
+#mobile-controls {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  --joy-size: 106px;
+  --stick-size: 44px;
+  --btn-size: 52px;
+  --act-size: 66px;
+}
+
+#mobile-controls.force-show {
+  display: block !important;
+}
+
+#mobile-controls.size-sm {
+  --joy-size: 86px;
+  --stick-size: 36px;
+  --btn-size: 44px;
+  --act-size: 56px;
+}
+
+#mobile-controls.size-lg {
+  --joy-size: 126px;
+  --stick-size: 52px;
+  --btn-size: 60px;
+  --act-size: 76px;
+}
+
+#joy-zone {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: calc(var(--joy-size) + 18px);
+  height: calc(var(--joy-size) + 18px);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#joy-base {
+  width: var(--joy-size);
+  height: var(--joy-size);
+  border-radius: 50%;
+  background: rgba(18, 25, 19, 0.58);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#joy-stick {
+  width: var(--stick-size);
+  height: var(--stick-size);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe08a, #d89e2a);
+  border: 2px solid #5c3d0c;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55);
+  position: absolute;
+  transform: translate(0px, 0px);
+}
+
+#action-zone {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, var(--btn-size));
+  gap: 10px;
+  align-items: end;
+  pointer-events: auto;
+}
+
+.mob-btn {
+  width: var(--btn-size);
+  height: var(--btn-size);
+  border-radius: 50%;
+  background: rgba(18, 25, 19, 0.82);
+  border: 2px solid #4a5e44;
+  color: var(--text);
+  font-size: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.mob-btn:active, .mob-btn.active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+  border-color: var(--gold);
+  background: rgba(45, 62, 41, 0.92);
+}
+
+.mob-btn.primary-action {
+  grid-column: 1 / span 2;
+  justify-self: end;
+  width: var(--act-size);
+  height: var(--act-size);
+  font-size: 28px;
+  background: linear-gradient(180deg, #ffd86b, #e0a028);
+  border-color: #8f6414;
+  color: #3a2a0c;
+}
+
+/* Configurações */
+.settings-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(255,255,255,.04);
+  border: 2px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.settings-group .sg-info b { display: block; font-size: 13px; }
+.settings-group .sg-info small { display: block; font-size: 11px; color: var(--muted); }
+.seg-btns { display: flex; gap: 4px; }
+.seg-btn {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 2px solid #4a3a24;
+  background: rgba(0,0,0,.25);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.seg-btn.active {
+  border-color: var(--gold);
+  background: rgba(242,193,78,.2);
+  color: var(--gold-2);
+}
+
+#joy-zone {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 124px;
+  height: 124px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#joy-base {
+  width: 106px;
+  height: 106px;
+  border-radius: 50%;
+  background: rgba(18, 25, 19, 0.58);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#joy-stick {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe08a, #d89e2a);
+  border: 2px solid #5c3d0c;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55);
+  position: absolute;
+  transform: translate(0px, 0px);
+}
+
+#action-zone {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, 52px);
+  gap: 10px;
+  align-items: end;
+  pointer-events: auto;
+}
+
+.mob-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(18, 25, 19, 0.82);
+  border: 2px solid #4a5e44;
+  color: var(--text);
+  font-size: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.mob-btn:active, .mob-btn.active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+  border-color: var(--gold);
+  background: rgba(45, 62, 41, 0.92);
+}
+
+.mob-btn.primary-action {
+  grid-column: 1 / span 2;
+  justify-self: end;
+  width: 66px;
+  height: 66px;
+  font-size: 28px;
+  background: linear-gradient(180deg, #ffd86b, #e0a028);
+  border-color: #8f6414;
+  color: #3a2a0c;
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  #mobile-controls { display: block; }
+  #hint { display: none; }
+  #hotbar { bottom: 14px; gap: 6px; }
+  .slot { width: 52px; height: 62px; }
+  .slot .emoji { font-size: 19px; }
+  .slot .label { font-size: 8px; }
+}
+
+@media (max-width: 720px) {
+  #topbar { flex-wrap: wrap; gap: 5px; top: 8px; left: 8px; right: 8px; }
+  .chip { padding: 4px 8px; font-size: 11px; gap: 5px; }
+  .chip .sub { display: none; }
+  .chip .bar { width: 38px; }
+  .iconbtn { width: 32px; height: 32px; font-size: 14px; }
+  .seed-list { grid-template-columns: repeat(2, 1fr); }
+  .build-list { grid-template-columns: 1fr; }
+  .cal-content { grid-template-columns: repeat(3, 1fr); }
+  .panel { padding: 14px; }
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div id="topbar">
+    <div class="chip"><span class="ico">💰</span><b id="money">30</b></div>
+    <div class="chip"><span class="ico">📅</span><b id="day">Dia 1</b><span id="clock" class="sub">07:00</span></div>
+    <div class="chip"><span class="ico" id="weather-icon">☀️</span><b id="weather-name">Sol</b><span id="weekday" class="sub">Domingo</span></div>
+    <div class="chip water"><span class="ico">💧</span><div class="bar"><i id="water-fill"></i></div><b id="water-text">10/10</b></div>
+    <div class="chip level"><span class="ico">⭐</span><b id="level-display">Nível 1</b><div class="bar"><i id="exp-bar"></i></div></div>
+    <div class="grow"></div>
+    <button class="iconbtn" id="btn-inventory" title="Inventário (I)">🎒</button>
+    <button class="iconbtn" id="cal-btn" title="Calendário (C)">📅</button>
+    <button class="iconbtn" id="btn-mute" title="Som (M)">🔊</button>
+    <button class="iconbtn" id="btn-help" title="Ajuda (H)">?</button>
+    <button class="iconbtn" id="btn-pause" title="Pausa (Esc)">⏸️</button>
+  </div>
+  <div id="toast"></div>
+  <div id="hotbar" aria-label="Sementes"></div>
+  <div id="hint">WASD mover · E interagir · B construir · I inventário · C calendário · H ajuda · M som · Esc pausa</div>
+
+  <!-- Controles Mobile / Touch -->
+  <div id="mobile-controls">
+    <div id="joy-zone">
+      <div id="joy-base">
+        <div id="joy-stick"></div>
+      </div>
+    </div>
+    <div id="action-zone">
+      <button class="mob-btn" id="mob-build" aria-label="Construir" title="Construir">🔨</button>
+      <button class="mob-btn" id="mob-sprint" aria-label="Correr" title="Correr / Acelerar">⚡</button>
+      <button class="mob-btn primary-action" id="mob-action" aria-label="Interagir" title="Interagir">🖐️</button>
+    </div>
+  </div>
+</div>
+
+<div id="prompt" class="hidden"></div>
+<div id="floats"></div>
+
+<!-- Menu Principal -->
+<div id="main-menu" class="overlay menu-main">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>🌾 Fazendinha da Patota</h2>
+    </div>
+    <div class="menu-sub">Bem-vindo à sua fazenda! 🌻</div>
+    <div class="panel-body">
+      <button class="btn-large play-btn" id="play-btn">Novo Jogo</button>
+      <button class="btn-large continue-btn" id="continue-btn">Continuar</button>
+      <button class="btn-large options-btn" id="options-btn">Configurações</button>
+      <button class="btn-large credits-btn" id="credits-btn">Créditos</button>
+    </div>
+    <div class="panel-foot">
+      <p>Um jogo de Dominick · Toque ou use <kbd>WASD</kbd> para andar</p>
+    </div>
+  </div>
+</div>
+
+<!-- Criar Personagem -->
+<div id="create-menu" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>👤 Criar Seu Personagem</h2>
+      <button class="close-x" id="close-create">✕</button>
+    </div>
+    <div class="panel-body">
+      <label class="field-label">Como você se chama?</label>
+      <input type="text" id="player-name" maxlength="16" placeholder="Seu nome" value="Fazendeiro">
+      <label class="field-label">Escolha seu gênero:</label>
+      <div class="gender-row">
+        <button class="gender-btn selected" data-gender="masculino">👨 Masculino</button>
+        <button class="gender-btn" data-gender="feminino">👩 Feminino</button>
+      </div>
+      <button class="btn-large play-btn" id="start-btn">Começar a Jogar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Menu de Pausa -->
+<div id="pause-menu" class="overlay menu-pause hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>⏸️ Pausa</h2>
+    </div>
+    <div class="panel-body">
+      <p id="pause-info">O jogo está pausado. Seu progresso é salvo automaticamente.</p>
+      <button class="btn-large options-btn" id="pause-options-btn">⚙️ Configurações</button>
+    </div>
+    <div class="panel-actions">
+      <button class="btn-large resume-btn" id="resume-btn">Retornar</button>
+      <button class="btn-large exit-btn" id="exit-btn">Sair para Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de Configurações -->
+<div id="settings-modal" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>⚙️ Configurações</h2>
+      <button class="close-x" id="close-settings">✕</button>
+    </div>
+    <div class="panel-body">
+      <div class="settings-group">
+        <div class="sg-info">
+          <b>🔊 Efeitos Sonoros</b>
+          <small>Sons de plantar, regar, colher e animais</small>
+        </div>
+        <button class="seg-btn" id="set-sound-btn">Ligado</button>
+      </div>
+      <div class="settings-group">
+        <div class="sg-info">
+          <b>🕹️ Tamanho dos Controles Touch</b>
+          <small>Ajusta o analógico e botões no celular</small>
+        </div>
+        <div class="seg-btns" id="set-touch-size">
+          <button class="seg-btn" data-size="sm">P</button>
+          <button class="seg-btn active" data-size="md">M</button>
+          <button class="seg-btn" data-size="lg">G</button>
+        </div>
+      </div>
+      <div class="settings-group">
+        <div class="sg-info">
+          <b>📱 Exibir Controles na Tela</b>
+          <small>Força analógico e botões mesmo no PC</small>
+        </div>
+        <button class="seg-btn" id="set-force-touch">Auto</button>
+      </div>
+      <div class="settings-group">
+        <div class="sg-info">
+          <b>🗑️ Reiniciar Fazenda</b>
+          <small>Apaga o save atual e recomeça do zero</small>
+        </div>
+        <button class="danger" id="set-reset-btn" style="padding:7px 12px;border-radius:8px;font-weight:800;cursor:pointer;">Resetar</button>
+      </div>
+    </div>
+    <div class="panel-actions">
+      <button class="primary" id="save-close-settings">Concluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Informativo (Créditos / Confirmação) -->
+<div id="info-modal" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2 id="info-title">Informação</h2>
+      <button class="close-x" id="close-info">✕</button>
+    </div>
+    <div class="panel-body">
+      <div id="info-body" class="info-box-text"></div>
+    </div>
+    <div class="panel-actions" id="info-actions">
+      <button class="primary" id="info-ok">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Inventário / Menu do Jogador -->
+<div id="inventory" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>🎒 Meu Inventário</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="shop-money">💰 <b id="inv-money">0</b></div>
+        <button class="close-x" id="close-inv">✕</button>
+      </div>
+    </div>
+    <div id="inv-content" class="inv-content"></div>
+    <div class="panel-foot">Toque fora ou pressione <kbd>I</kbd> / <kbd>Esc</kbd> para fechar</div>
+  </div>
+</div>
+
+<!-- Calendário -->
+<div id="calendar" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>📅 Calendário</h2>
+      <button class="close-x" id="close-cal">✕</button>
+    </div>
+    <div id="cal-content" class="cal-content"></div>
+    <div class="panel-foot">Toque fora ou pressione <kbd>C</kbd> / <kbd>Esc</kbd> para fechar</div>
+  </div>
+</div>
+
+<!-- Loja -->
+<div id="shop" class="overlay hidden">
+  <div class="panel shop-panel">
+    <div class="panel-head">
+      <h2>🛒 Loja</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="shop-money">💰 <b id="shop-money">0</b></div>
+        <button class="close-x" id="close-shop">✕</button>
+      </div>
+    </div>
+    <div id="shop-seeds" class="seed-list"></div>
+    <p class="panel-foot">Toque fora ou pressione <kbd>E</kbd> / <kbd>Esc</kbd> para fechar</p>
+  </div>
+</div>
+
+<!-- Construções -->
+<div id="build" class="overlay hidden">
+  <div class="panel build-panel">
+    <div class="panel-head">
+      <h2>🔨 Construções</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="shop-money">💰 <b id="build-money">0</b></div>
+        <button class="close-x" id="close-build">✕</button>
+      </div>
+    </div>
+    <div id="build-list" class="build-list"></div>
+    <div class="upgrade-row">
+      <div>
+        <b>💧 Regador nível <span id="can-level">0</span></b>
+        <p class="muted">Aumenta capacidade de água</p>
+      </div>
+      <button id="btn-upgrade" class="primary">Melhorar · 45 💰</button>
+    </div>
+    <p class="panel-foot">Escolha um item, ande até o lugar e toque em 🖐️ ou aperte <kbd>E</kbd></p>
+  </div>
+</div>
+
+<!-- Ajuda -->
+<div id="help" class="overlay hidden">
+  <div class="panel help-panel">
+    <div class="panel-head">
+      <h2>🌾 Como Jogar</h2>
+      <button class="close-x" id="close-help-x">✕</button>
+    </div>
+    <ul class="controls">
+      <li>🕹️ <b>Analógico</b> ou <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> → andar (⚡ / <kbd>Shift</kbd> = correr/galope)</li>
+      <li>🖐️ ou <kbd>E</kbd> → plantar, regar, colher, dormir, construir, pescar, alimentar, selar</li>
+      <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> ou toque na barra → escolher semente</li>
+      <li>🔨 / <kbd>B</kbd> construções · 🎒 / <kbd>I</kbd> inventário · 📅 / <kbd>C</kbd> calendário</li>
+    </ul>
+    <p class="help-text">
+      Plante, regue e durma na porta de casa para passar o dia. Atenção ao clima: na chuva as plantas
+      regam sozinhas, no calor secam mais rápido e no frio crescem devagar.
+      Durma 2 dias seguidos sem regar e a planta pode murchar! Cuide dos seus bichinhos e alimente os peixes no lago antes de pescar.
+      <br><br>Feito por <b>Dominick</b> ❤️
+    </p>
+    <div class="panel-actions">
+      <button id="btn-restart" class="danger">Recomeçar do zero</button>
+      <button id="btn-close-help" class="primary">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* =========================================================
+   1. CONSTANTES E DADOS (data.js)
+   ========================================================= */
+const TILE = 16;
+const VIEW_W = 480;
+const VIEW_H = 270;
+const MAP_W = 44;
+const MAP_H = 32;
+const WORLD_W = MAP_W * TILE;
+const WORLD_H = MAP_H * TILE;
+const SAVE_KEY = 'fazendinha-patota-v1';
+const DAY_START = 6 * 60;
+const DAY_END = 24 * 60;
+const DAY_REAL_SECONDS = 600; // 10 min reais por dia
+
+const DAYS_OF_WEEK = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const WEATHERS = {
+  sol: { id: 'sol', name: 'Sol', emoji: '☀️', desc: 'Dia quente e ensolarado' },
+  calor: { id: 'calor', name: 'Calor', emoji: '🔥', desc: 'Muito quente! Regue mais' },
+  nublado: { id: 'nublado', name: 'Nublado', emoji: '☁️', desc: 'Céu nublado' },
+  chuva: { id: 'chuva', name: 'Chuva', emoji: '🌧️', desc: 'Chuva! Plantas regadas sozinhas' },
+  frio: { id: 'frio', name: 'Frio', emoji: '❄️', desc: 'Friozinho, plantas crescem devagar' },
+};
+
+function weatherForDay(day) {
+  const r = hash2(day, 7, 42);
+  if (r < 0.18) return 'chuva';
+  if (r < 0.32) return 'calor';
+  if (r < 0.45) return 'frio';
+  if (r < 0.60) return 'nublado';
+  return 'sol';
+}
+
+const CROPS = {
+  alface: {
+    id: 'alface', name: 'Alface', emoji: '🥬',
+    price: 4, sell: 10, days: 1,
+    leaf: '#6fae46', leaf2: '#9bd36a', fruit: '#b6e388',
+  },
+  tomate: {
+    id: 'tomate', name: 'Tomate', emoji: '🍅',
+    price: 10, sell: 28, days: 2,
+    leaf: '#4f8f3a', leaf2: '#6faf4a', fruit: '#e0483a',
+  },
+  abobora: {
+    id: 'abobora', name: 'Abóbora', emoji: '🎃',
+    price: 22, sell: 70, days: 3,
+    leaf: '#5a9a44', leaf2: '#7aba58', fruit: '#e8892e',
+  },
+};
+const CROP_LIST = Object.values(CROPS);
+
+const BUILD_ITEMS = [
+  { id: 'plot', name: 'Canteiro', emoji: '🌱', price: 25, desc: 'Novo canteiro para plantar.' },
+  { id: 'well', name: 'Poço', emoji: '⛲', price: 80, desc: 'Enche o regador por perto.' },
+  { id: 'fence', name: 'Cerca', emoji: '🧱', price: 6, desc: 'Cerca de madeira.' },
+  { id: 'scarecrow', name: 'Espantalho', emoji: '👒', price: 15, desc: 'Decoração simpática.' },
+  { id: 'penn', name: 'Curral', emoji: '🐖', price: 30, desc: 'Casa para porcos (nível 1+).' },
+  { id: 'stables', name: 'Estábulo', emoji: '🐎', price: 100, desc: 'Casa para cavalos (nível 5+).' },
+  { id: 'coop', name: 'Celeiro', emoji: '🏠', price: 50, desc: 'Galinhas põem ovos todos os dias.' },
+  { id: 'track', name: 'Pista de Terra', emoji: '🏁', price: 150, desc: 'Pista para moto (nível 3+).' },
+  { id: 'moto', name: 'Mota', emoji: '🏍', price: 200, desc: 'Ande mais rápido pelo mapa (nível 5+).' },
+];
+const BUILD_MAP = Object.fromEntries(BUILD_ITEMS.map(b => [b.id, b]));
+
+const FISH = {
+  truta: { id: 'truta', name: 'Truta', emoji: '🐟', priceSell: 15, color: '#4a90e2' },
+  carpa: { id: 'carpa', name: 'Carpa', emoji: '🐠', priceSell: 10, color: '#e67e22' },
+  bagre: { id: 'bagre', name: 'Bagre', emoji: '🐡', priceSell: 20, color: '#5d6d7e' },
+};
+const FISH_LIST = Object.values(FISH);
+
+const UNLOCKABLE_TERRAIN = [
+  { id: 'field1', x: 3, y: 12, w: 6, h: 4, price: 100, name: 'Campo 1' },
+  { id: 'field2', x: 12, y: 18, w: 6, h: 4, price: 150, name: 'Campo 2' },
+  { id: 'field3', x: 22, y: 12, w: 6, h: 4, price: 200, name: 'Campo 3' },
+  { id: 'lake', x: 30, y: 22, w: 8, h: 6, price: 250, name: 'Lago' },
+];
+const unlockedAreas = {};
+
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function hash2(x, y, s) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+function fmtClock(min) {
+  const h = Math.floor(min / 60) % 24;
+  const m = Math.floor(min % 60);
+  return pad2(h) + ':' + pad2(m);
+}
+
+/* ---------- Som Sintetizado (Web Audio API) ---------- */
+let _audio = null;
+function audioCtx() {
+  if (!_audio) {
+    try { _audio = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch (err) { _audio = null; }
+  }
+  return _audio;
+}
+
+function tone(freq, dur, type, vol, delay, slide) {
+  const a = audioCtx();
+  if (!a || state.muted) return;
+  const t0 = a.currentTime + (delay || 0);
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = type || 'square';
+  o.frequency.setValueAtTime(freq, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || 0.05, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g);
+  g.connect(a.destination);
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
+}
+
+function sfx(name) {
+  if (state.muted) return;
+  switch (name) {
+    case 'plant': tone(260, 0.09, 'square', 0.05, 0, 80); break;
+    case 'water': tone(620, 0.14, 'sine', 0.05, 0, -280); break;
+    case 'harvest':
+      tone(660, 0.08, 'square', 0.045);
+      tone(990, 0.12, 'square', 0.045, 0.07);
+      break;
+    case 'buy':
+      tone(760, 0.07, 'square', 0.05);
+      tone(1140, 0.09, 'square', 0.05, 0.06);
+      break;
+    case 'build':
+      tone(300, 0.08, 'triangle', 0.07);
+      tone(430, 0.1, 'triangle', 0.07, 0.08);
+      break;
+    case 'error': tone(150, 0.14, 'sawtooth', 0.05); break;
+    case 'sleep': tone(420, 0.26, 'sine', 0.04, 0, -200); break;
+    case 'open': tone(520, 0.06, 'square', 0.04); break;
+    case 'levelup':
+      tone(523, 0.1, 'square', 0.05);
+      tone(659, 0.1, 'square', 0.05, 0.09);
+      tone(784, 0.15, 'square', 0.05, 0.18);
+      break;
+  }
+}
+
+/* =========================================================
+   2. MUNDO E MAPA (world.js)
+   ========================================================= */
+const World = (() => {
+  let grid = Array.from({ length: MAP_H }, () => Array(MAP_W).fill('g'));
+  let plots = [];
+  let decor = [];
+  const SOLID = new Set(['fence', 'house', 'shop', 'water', 'tree', 'well', 'coop', 'penn', 'stables', 'rock', 'bush', 'moto-park']);
+
+  function set(x, y, c) {
+    if (x >= 0 && y >= 0 && x < MAP_W && y < MAP_H) grid[y][x] = c;
+  }
+  function get(x, y) {
+    if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return 'fence';
+    return grid[y][x];
+  }
+  function rect(x0, y0, x1, y1, c) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, c);
+  }
+
+  function addFishToLake() {
+    let count = 0;
+    for (let y = 18; y < MAP_H - 2; y++) {
+      for (let x = 26; x < MAP_W - 2; x++) {
+        const c = get(x, y);
+        if (c && c.startsWith('fish-')) count++;
+      }
+    }
+    if (count >= 10) return;
+    for (let y = 18; y < MAP_H - 2; y++) {
+      for (let x = 26; x < MAP_W - 2; x++) {
+        if (get(x, y) !== 'water') continue;
+        if (hash2(x, y, 50 + Math.floor(Math.random() * 100)) < 0.14) {
+          set(x, y, 'fish-' + FISH_LIST[Math.floor(Math.random() * FISH_LIST.length)].id);
+        }
+      }
+    }
+  }
+
+  const staticCanvas = document.createElement('canvas');
+  staticCanvas.width = WORLD_W;
+  staticCanvas.height = WORLD_H;
+  const sctx = staticCanvas.getContext('2d');
+  sctx.imageSmoothingEnabled = false;
+
+  function drawGrass(c, x, y, px, py) {
+    const v = hash2(x, y, 1);
+    c.fillStyle = v > 0.5 ? '#69ab4a' : '#63a344';
+    c.fillRect(px, py, TILE, TILE);
+    if (v > 0.45) {
+      c.fillStyle = '#578f3a';
+      const gx = px + 3 + Math.floor(hash2(x, y, 2) * 10);
+      const gy = py + 3 + Math.floor(hash2(x, y, 3) * 10);
+      c.fillRect(gx, gy, 1, 3);
+      if (v > 0.8) c.fillRect(gx + 3, gy + 2, 1, 2);
+    }
+  }
+
+  function drawPath(c, x, y, px, py) {
+    c.fillStyle = hash2(x, y, 4) > 0.5 ? '#c8a46c' : '#c29d64';
+    c.fillRect(px, py, TILE, TILE);
+    c.fillStyle = '#b08a52';
+    for (let i = 0; i < 3; i++) {
+      const rx = px + 2 + Math.floor(hash2(x, y, 10 + i) * 12);
+      const ry = py + 2 + Math.floor(hash2(x, y, 20 + i) * 12);
+      c.fillRect(rx, ry, 2, 1);
+    }
+  }
+
+  function drawWaterBase(c, x, y, px, py) {
+    c.fillStyle = '#d8c08f';
+    c.fillRect(px, py, TILE, TILE);
+    const isW = (cx, cy) => { const v = get(cx, cy); return v === 'water' || (v && v.startsWith('fish-')); };
+    const n = isW(x, y - 1), s = isW(x, y + 1);
+    const w = isW(x - 1, y), e = isW(x + 1, y);
+    const l = w ? 0 : 2, r = e ? 0 : 2, t = n ? 0 : 2, b = s ? 0 : 2;
+    c.fillStyle = '#3a7fc4';
+    c.fillRect(px + l, py + t, TILE - l - r, TILE - t - b);
+    c.fillStyle = '#4f96d8';
+    c.fillRect(px + l, py + t, TILE - l - r, 1);
+  }
+
+  function drawFence(c, x, y) {
+    const px = x * TILE, py = y * TILE;
+    const w = get(x - 1, y) === 'fence', e = get(x + 1, y) === 'fence';
+    const n = get(x, y - 1) === 'fence', s = get(x, y + 1) === 'fence';
+    c.fillStyle = '#a9743f';
+    if (w || e) {
+      c.fillRect(px, py + 5, TILE, 2);
+      c.fillRect(px, py + 11, TILE, 2);
+    }
+    if (n || s) c.fillRect(px + 6, py, 4, TILE);
+    c.fillStyle = '#8a5a2b';
+    c.fillRect(px + 6, py + 3, 4, 11);
+    c.fillStyle = '#c08a4f';
+    c.fillRect(px + 6, py + 3, 2, 11);
+  }
+
+  function drawUnlocked(c, d) {
+    const px = d.tx * TILE, py = d.ty * TILE;
+    const w = d.w * TILE, h = d.h * TILE;
+    c.fillStyle = 'rgba(100, 160, 100, 0.15)';
+    c.fillRect(px + 1, py + 1, w - 2, h - 2);
+  }
+
+  function drawTrack(c, d) {
+    const px = d.tx * TILE, py = d.ty * TILE;
+    const w = d.w * TILE, h = d.h * TILE;
+    c.fillStyle = '#a0522d';
+    c.fillRect(px, py, w, h);
+    c.strokeStyle = '#fff8dc';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(px, py);
+    c.lineTo(px + w, py + h);
+    c.moveTo(px + w, py);
+    c.lineTo(px, py + h);
+    c.stroke();
+    c.fillStyle = '#ff6b6b';
+    c.fillRect(px + 2, py + 2, 3, 3);
+  }
+
+  function buildStatic() {
+    for (let y = 0; y < MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
+        const px = x * TILE, py = y * TILE;
+        const c = grid[y][x];
+        drawGrass(sctx, x, y, px, py);
+        if (c === 'p') drawPath(sctx, x, y, px, py);
+        else if (c === 'water' || (c && c.startsWith('fish-'))) drawWaterBase(sctx, x, y, px, py);
+        else if (c === 'fence') drawFence(sctx, x, y);
+        else if (c === 'flower') {
+          const v = hash2(x, y, 70);
+          const cols = ['#f2d24b', '#f2a0c0', '#ffffff', '#c9a0f2'];
+          const col = cols[Math.floor(v * 4) % 4];
+          const fx = px + 4 + Math.floor(hash2(x, y, 71) * 8);
+          const fy = py + 6 + Math.floor(hash2(x, y, 72) * 6);
+          sctx.fillStyle = '#3f7d3a';
+          sctx.fillRect(fx, fy + 2, 1, 3);
+          sctx.fillStyle = col;
+          sctx.fillRect(fx - 1, fy, 3, 1);
+          sctx.fillRect(fx, fy - 1, 1, 3);
+          sctx.fillStyle = '#e8a33a';
+          sctx.fillRect(fx, fy, 1, 1);
+        } else if (c === 'dirt') {
+          sctx.fillStyle = '#7dad6e';
+          sctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+        } else if (c === 'track') {
+          drawTrack(sctx, { tx: x, ty: y, w: 1, h: 1 });
+        }
+      }
+    }
+  }
+
+  function initMap() {
+    grid = Array.from({ length: MAP_H }, () => Array(MAP_W).fill('g'));
+    plots.length = 0;
+    decor.length = 0;
+
+    for (let x = 0; x < MAP_W; x++) { set(x, 0, 'fence'); set(x, MAP_H - 1, 'fence'); }
+    for (let y = 0; y < MAP_H; y++) { set(0, y, 'fence'); set(MAP_W - 1, y, 'fence'); }
+
+    rect(4, 4, 9, 8, 'house');
+    decor.push({ type: 'house', tx: 4, ty: 4, w: 6, h: 5, baseY: 9 * TILE });
+
+    rect(28, 6, 30, 7, 'shop');
+    decor.push({ type: 'shop', tx: 28, ty: 6, w: 3, h: 2, baseY: 8 * TILE });
+
+    rect(7, 9, 7, 9, 'p');
+    rect(6, 10, 36, 10, 'p');
+    rect(29, 8, 29, 9, 'p');
+    rect(17, 10, 18, 10, 'p');
+    rect(34, 11, 34, 19, 'p');
+
+    /* Fazenda cercada */
+    for (let x = 13; x <= 22; x++) { set(x, 11, 'fence'); set(x, 16, 'fence'); }
+    for (let y = 11; y <= 16; y++) { set(13, y, 'fence'); set(22, y, 'fence'); }
+    set(17, 11, 'p');
+    set(18, 11, 'p');
+
+    /* Canteiros iniciais */
+    for (let y = 12; y <= 14; y++) {
+      for (let x = 15; x <= 20; x++) {
+        set(x, y, 'soil');
+        plots.push({ x, y });
+      }
+    }
+
+    /* Lago base */
+    for (let y = 18; y < MAP_H - 1; y++) {
+      for (let x = 26; x < MAP_W - 1; x++) {
+        const dx = (x + 0.5 - 34) / 5.6;
+        const dy = (y + 0.5 - 24) / 3.6;
+        if (dx * dx + dy * dy <= 1) set(x, y, 'water');
+      }
+    }
+
+    const avoid = [
+      [3, 3, 10, 9],
+      [27, 5, 31, 8],
+      [12, 10, 23, 17],
+      [25, 17, 42, 30],
+    ];
+    function inAvoid(tx, ty) {
+      for (const [x0, y0, x1, y1] of avoid) {
+        if (tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1) return true;
+      }
+      return false;
+    }
+    function nearSpecial(tx, ty) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const c = get(tx + dx, ty + dy);
+          if (c === 'p' || c === 'soil' || c === 'water' || c === 'house' || c === 'shop') return true;
+        }
+      }
+      return false;
+    }
+    for (let y = 2; y < MAP_H - 2; y++) {
+      for (let x = 2; x < MAP_W - 2; x++) {
+        if (get(x, y) !== 'g') continue;
+        if (inAvoid(x, y) || nearSpecial(x, y)) continue;
+        if (hash2(x, y, 7) < 0.05) {
+          set(x, y, 'tree');
+          decor.push({ type: 'tree', tx: x, ty: y, w: 1, h: 1, baseY: (y + 1) * TILE });
+        }
+      }
+    }
+    for (let y = 2; y < MAP_H - 2; y++) {
+      for (let x = 2; x < MAP_W - 2; x++) {
+        if (get(x, y) === 'g' && hash2(x, y, 11) < 0.03) set(x, y, 'flower');
+      }
+    }
+
+    addFishToLake();
+
+    for (const area of UNLOCKABLE_TERRAIN) {
+      let livre = true;
+      for (let ay = 0; ay < area.h && livre; ay++) {
+        for (let ax = 0; ax < area.w && livre; ax++) {
+          const tx = area.x + ax, ty = area.y + ay;
+          if (get(tx, ty) !== 'g' && get(tx, ty) !== 'water') livre = false;
+        }
+      }
+      if (livre) {
+        rect(area.x, area.y, area.x + area.w - 1, area.y + area.h - 1, 'dirt');
+        unlockedAreas[area.id] = area;
+        decor.push({
+          type: 'unlocked',
+          tx: area.x, ty: area.y, w: area.w, h: area.h,
+          name: area.name, price: area.price,
+          baseY: (area.y + area.h) * TILE
+        });
+      }
+    }
+
+    buildStatic();
+  }
+
+  initMap();
+
+  function isSolid(tx, ty) {
+    const c = get(tx, ty);
+    if (c && c.indexOf('fish-') === 0) return true;
+    return SOLID.has(c);
+  }
+
+  function isBuildable(tx, ty) {
+    if (tx < 2 || ty < 2 || tx > MAP_W - 3 || ty > MAP_H - 3) return false;
+    const c = get(tx, ty);
+    return c === 'g' || c === 'flower' || c === 'dirt';
+  }
+
+  function build(type, tx, ty) {
+    if (!isBuildable(tx, ty)) return false;
+    if (type === 'plot') {
+      set(tx, ty, 'soil');
+      if (!plots.some(p => p.x === tx && p.y === ty)) {
+        plots.push({ x: tx, y: ty, custom: true });
+      }
+      buildStatic();
+      return true;
+    }
+    if (['well', 'fence', 'scarecrow', 'coop', 'stables', 'penn'].includes(type)) {
+      set(tx, ty, type);
+      if (type === 'fence') {
+        buildStatic();
+      } else {
+        decor.push({ type, tx, ty, w: 1, h: 1, baseY: (ty + 1) * TILE });
+      }
+      return true;
+    }
+    if (type === 'track') {
+      set(tx, ty, 'track');
+      buildStatic();
+      return true;
+    }
+    if (type === 'moto') {
+      return true;
+    }
+    return false;
+  }
+
+  function drawStatic(ctx, camX, camY, vw, vh) {
+    const sx = Math.max(0, Math.floor(camX));
+    const sy = Math.max(0, Math.floor(camY));
+    const ex = Math.min(WORLD_W, Math.ceil(camX + vw));
+    const ey = Math.min(WORLD_H, Math.ceil(camY + vh));
+    if (ex <= sx || ey <= sy) return;
+    ctx.drawImage(staticCanvas, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+  }
+
+  function drawWaterAnim(ctx, camX, camY, vw, vh, t) {
+    const x0 = clamp(Math.floor(camX / TILE) - 1, 0, MAP_W - 1);
+    const x1 = clamp(Math.floor((camX + vw) / TILE) + 1, 0, MAP_W - 1);
+    const y0 = clamp(Math.floor(camY / TILE) - 1, 0, MAP_H - 1);
+    const y1 = clamp(Math.floor((camY + vh) / TILE) + 1, 0, MAP_H - 1);
+    const tick = Math.floor(t * 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const c = grid[y][x];
+        if (c !== 'water' && !(c && c.startsWith('fish-'))) continue;
+        const px = x * TILE, py = y * TILE;
+        const wy1 = py + 4 + ((x * 7 + y * 11 + tick) % 8);
+        const wy2 = py + 5 + ((x * 5 + y * 3 + tick * 2) % 8);
+        ctx.fillRect(px + 3, wy1, 3, 1);
+        ctx.fillRect(px + 9, wy2, 4, 1);
+      }
+    }
+  }
+
+  function drawTree(ctx, d) {
+    const px = d.tx * TILE, py = d.ty * TILE;
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(px + 3, py + 13, 10, 2);
+    ctx.fillStyle = '#6b4423';
+    ctx.fillRect(px + 7, py + 8, 3, 7);
+    ctx.fillStyle = '#2f6b34';
+    ctx.fillRect(px + 2, py - 2, 12, 10);
+    ctx.fillStyle = '#3f8a42';
+    ctx.fillRect(px + 4, py - 2, 8, 4);
+    ctx.fillStyle = '#4fa24f';
+    ctx.fillRect(px + 2, py + 1, 3, 3);
+    ctx.fillRect(px + 10, py + 2, 3, 2);
+  }
+
+  function drawHouse(ctx, d) {
+    const x = d.tx * TILE, y = d.ty * TILE;
+    const w = d.w * TILE, h = d.h * TILE;
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillRect(x + 4, y + h - 2, w - 8, 3);
+    ctx.fillStyle = '#efe0c0';
+    ctx.fillRect(x + 6, y + 22, w - 12, h - 26);
+    ctx.fillStyle = '#dcc9a4';
+    ctx.fillRect(x + 6, y + 22, w - 12, 2);
+    const rows = 11;
+    for (let i = 0; i < rows; i++) {
+      const half = Math.round((i / rows) * (w / 2 - 2)) + 2;
+      const ry = y + 2 + i * 2;
+      ctx.fillStyle = i < 3 ? '#d16a45' : '#b8503a';
+      ctx.fillRect(x + w / 2 - half, ry, half * 2, 2);
+    }
+    ctx.fillStyle = '#9a4430';
+    ctx.fillRect(x + w / 2 - 2, y + 2, 4, 2);
+    const dx = x + w / 2 - 7;
+    ctx.fillStyle = '#7a4a2a';
+    ctx.fillRect(dx, y + h - 20, 14, 18);
+    ctx.fillStyle = '#5f3820';
+    ctx.fillRect(dx, y + h - 20, 14, 2);
+    ctx.fillStyle = '#e8c060';
+    ctx.fillRect(dx + 10, y + h - 11, 2, 2);
+    for (const wx of [x + 12, x + w - 26]) {
+      ctx.fillStyle = '#9fd3e8';
+      ctx.fillRect(wx, y + 32, 14, 10);
+      ctx.fillStyle = '#7a4a2a';
+      ctx.fillRect(wx, y + 32, 14, 1);
+      ctx.fillRect(wx, y + 41, 14, 1);
+      ctx.fillRect(wx, y + 32, 1, 10);
+      ctx.fillRect(wx + 13, y + 32, 1, 10);
+      ctx.fillRect(wx + 6, y + 32, 1, 10);
+    }
+    ctx.fillStyle = '#8a4a36';
+    ctx.fillRect(x + w - 22, y + 6, 8, 12);
+  }
+
+  function drawShop(ctx, d) {
+    const x = d.tx * TILE, y = d.ty * TILE;
+    const w = d.w * TILE, h = d.h * TILE;
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillRect(x + 3, y + h - 2, w - 6, 3);
+    ctx.fillStyle = '#7a4a2a';
+    ctx.fillRect(x + 2, y + 11, 3, h - 13);
+    ctx.fillRect(x + w - 5, y + 11, 3, h - 13);
+    ctx.fillStyle = '#8a5a33';
+    ctx.fillRect(x + 3, y + 18, w - 6, h - 20);
+    ctx.fillStyle = '#c08a4f';
+    ctx.fillRect(x + 2, y + 18, w - 4, 3);
+    for (let i = 0; i * 6 < w - 2; i++) {
+      ctx.fillStyle = i % 2 ? '#f2e6cf' : '#d9534a';
+      ctx.fillRect(x + 1 + i * 6, y + 3, Math.min(6, w - 2 - i * 6), 7);
+    }
+    ctx.fillStyle = '#b03e36';
+    ctx.fillRect(x + 1, y + 10, w - 2, 2);
+    ctx.fillStyle = '#f4e3b8';
+    ctx.fillRect(x + 8, y + 14, w - 16, 4);
+    ctx.fillStyle = '#7a4a2a';
+    ctx.fillRect(x + 10, y + 15, 3, 2);
+    ctx.fillRect(x + 15, y + 15, 5, 2);
+    ctx.fillRect(x + 22, y + 15, 3, 2);
+    ctx.fillStyle = '#9a6a3c';
+    ctx.fillRect(x + 6, y + h - 12, 10, 8);
+    ctx.fillStyle = '#e0483a';
+    ctx.fillRect(x + 8, y + h - 13, 2, 2);
+    ctx.fillRect(x + 12, y + h - 13, 2, 2);
+  }
+
+  function drawWell(ctx, d) {
+    const px = d.tx * TILE, py = d.ty * TILE;
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillRect(px + 2, py + 13, 12, 2);
+    ctx.fillStyle = '#8d8d8d';
+    ctx.fillRect(px + 2, py + 8, 12, 6);
+    ctx.fillStyle = '#6f6f6f';
+    ctx.fillRect(px + 3, py + 9, 10, 4);
+    ctx.fillStyle = '#3a7fc4';
+    ctx.fillRect(px + 5, py + 10, 6, 2);
+    ctx.fillStyle = '#a9743f';
+    ctx.fillRect(px + 1, py + 3, 14, 2);
+    ctx.fillRect(px + 3, py + 1, 10, 2);
+    ctx.fillStyle = '#7a4a2a';
+    ctx.fillRect(px + 2, py + 5, 2, 5);
+    ctx.fillRect(px + 12, py + 5, 2, 5);
+  }
+
+  function drawScarecrow(ctx, d) {
+    const px = d.tx * TILE, py = d.ty * TILE;
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillRect(px + 4, py + 14, 8, 2);
+    ctx.fillStyle = '#7a4a2a';
+    ctx.fillRect(px + 7, py + 6, 2, 8);
+    ctx.fillRect(px + 2, py + 8, 12, 2);
+    ctx.fillStyle = '#d9b45a';
+    ctx.fillRect(px + 4, py + 2, 8, 5);
+    ctx.fillStyle = '#8a5a2b';
+    ctx.fillRect(px + 3, py + 1, 10, 2);
+    ctx.fillRect(px + 2, py + 3, 2, 1);
+    ctx.fillRect(px + 12, py + 3, 2, 1);
+    ctx.fillStyle = '#3a2a1f';
+    ctx.fillRect(px + 6, py + 4, 1, 1);
+    ctx.fillRect(px + 9, py + 4, 1, 1);
+  }
+
+  function drawCoop(ctx, d) {
+    const px = d.tx * TILE, py = d.ty * TILE;
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillRect(px + 2, py + 13, 12, 2);
+    ctx.fillStyle = '#d4a574';
+    ctx.fillRect(px + 1, py + 7, 14, 7);
+    ctx.fillStyle = '#b8503a';
+    ctx.fillRect(px, py + 4, 16, 4);
+    ctx.fillStyle = '#3a2a1f';
+    ctx.fillRect(px + 6, py + 9, 4, 5);
+  }
+
+  function drawPenn(ctx, d) {
+    const px = d.tx * TILE, py = d.ty * TILE;
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fillRect(px + 1, py + 6, 14, 8);
+    ctx.fillStyle = '#b8503a';
+    ctx.fillRect(px, py + 3, 16, 4);
+    ctx.fillStyle = '#5c3818';
+    ctx.fillRect(px + 5, py + 9, 6, 5);
+  }
+
+  function drawChicken(ctx, d) {
+    const px = d.tx * TILE + 5, py = d.ty * TILE + 6 - (d.bob || 0);
+    ctx.fillStyle = '#fff8e7';
+    ctx.fillRect(px, py, 6, 5);
+    ctx.fillRect(px + 4, py - 2, 3, 3);
+    ctx.fillStyle = '#e0483a';
+    ctx.fillRect(px + 5, py - 3, 2, 1);
+    ctx.fillStyle = '#f2c14e';
+    ctx.fillRect(px + 7, py - 1, 1, 1);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(px + 5, py - 1, 1, 1);
+  }
+
+  function drawStable(ctx, d) {
+    const px = d.tx * TILE, py = d.ty * TILE;
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillRect(px + 2, py + 13, 12, 2);
+    ctx.fillStyle = '#a0522d';
+    ctx.fillRect(px + 1, py + 6, 14, 8);
+    ctx.fillStyle = '#6b341a';
+    ctx.fillRect(px, py + 3, 16, 4);
+    ctx.fillStyle = '#3a2114';
+    ctx.fillRect(px + 4, py + 8, 8, 6);
+  }
+
+  return {
+    get grid() { return grid; },
+    plots, decor,
+    get, set, isSolid, isBuildable, build, initMap,
+    drawStatic, drawWaterAnim,
+    drawTree, drawHouse, drawShop, drawWell, drawScarecrow, drawFence,
+    drawCoop, drawPenn, drawChicken, drawStable, drawUnlocked, drawTrack,
+    addFishToLake,
+  };
+})();
+
+/* =========================================================
+   3. RENDERIZAÇÃO E CÂMERA (render.js)
+   ========================================================= */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = VIEW_W;
+canvas.height = VIEW_H;
+ctx.imageSmoothingEnabled = false;
+
+const cam = { x: 0, y: 0, init: false };
+let scale = 1;
+let offX = 0;
+let offY = 0;
+let particles = [];
+
+function resize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  scale = Math.min(w / VIEW_W, h / VIEW_H);
+  const cw = Math.round(VIEW_W * scale);
+  const ch = Math.round(VIEW_H * scale);
+  canvas.style.width = cw + 'px';
+  canvas.style.height = ch + 'px';
+  canvas.style.left = Math.round((w - cw) / 2) + 'px';
+  canvas.style.top = Math.round((h - ch) / 2) + 'px';
+  const r = canvas.getBoundingClientRect();
+  offX = r.left;
+  offY = r.top;
+  cam.init = false;
+}
+
+function worldToScreen(x, y) {
+  return {
+    x: offX + (x - cam.x) * scale,
+    y: offY + (y - cam.y) * scale,
+  };
+}
+
+function updateCamera(dt) {
+  const maxX = Math.max(0, WORLD_W - VIEW_W);
+  const maxY = Math.max(0, WORLD_H - VIEW_H);
+  let tx = clamp(player.x - VIEW_W / 2, 0, maxX);
+  let ty = clamp(player.y - VIEW_H / 2, 0, maxY);
+  if (WORLD_W <= VIEW_W) tx = (WORLD_W - VIEW_W) / 2;
+  if (WORLD_H <= VIEW_H) ty = (WORLD_H - VIEW_H) / 2;
+  if (!cam.init) {
+    cam.x = tx;
+    cam.y = ty;
+    cam.init = true;
+  }
+  const k = 1 - Math.pow(0.0004, dt);
+  cam.x = lerp(cam.x, tx, k);
+  cam.y = lerp(cam.y, ty, k);
+  cam.x = WORLD_W > VIEW_W ? clamp(cam.x, 0, maxX) : (WORLD_W - VIEW_W) / 2;
+  cam.y = WORLD_H > VIEW_H ? clamp(cam.y, 0, maxY) : (WORLD_H - VIEW_H) / 2;
+}
+
+function draw(t, dt) {
+  updateCamera(dt);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  ctx.save();
+  ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+  World.drawStatic(ctx, cam.x, cam.y, VIEW_W, VIEW_H);
+  World.drawWaterAnim(ctx, cam.x, cam.y, VIEW_W, VIEW_H, t);
+  drawPlots(t);
+  drawEntities(t);
+  drawParticles(dt);
+  drawWeatherParticles(t);
+  drawGhost();
+  ctx.restore();
+  drawTint();
+  drawFade();
+  if (UI.promptVisible()) {
+    const s = worldToScreen(player.x, player.y - 26);
+    UI.positionPrompt(s.x, s.y);
+  }
+}
+
+function drawWeatherParticles(t) {
+  if (state.weather === 'chuva') {
+    ctx.fillStyle = 'rgba(170, 220, 255, 0.58)';
+    for (let i = 0; i < 55; i++) {
+      const rx = Math.round(cam.x + ((i * 67 + t * 135) % VIEW_W));
+      const ry = Math.round(cam.y + ((i * 43 + t * 270) % VIEW_H));
+      ctx.fillRect(rx, ry, 1, 4);
+      ctx.fillRect(rx + 1, ry + 2, 1, 3);
+    }
+  } else if (state.weather === 'frio') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    for (let i = 0; i < 36; i++) {
+      const rx = Math.round(cam.x + ((i * 83 + Math.sin(t * 2 + i) * 14 + VIEW_W) % VIEW_W));
+      const ry = Math.round(cam.y + ((i * 51 + t * 38) % VIEW_H));
+      ctx.fillRect(rx, ry, 2, 2);
+    }
+  } else if (state.weather === 'calor') {
+    ctx.fillStyle = 'rgba(255, 215, 100, 0.14)';
+    ctx.fillRect(Math.round(cam.x), Math.round(cam.y), VIEW_W, VIEW_H);
+    ctx.fillStyle = 'rgba(255, 240, 160, 0.45)';
+    for (let i = 0; i < 16; i++) {
+      const rx = Math.round(cam.x + ((i * 97 + t * 18) % VIEW_W));
+      const ry = Math.round(cam.y + ((i * 61 - t * 22 + VIEW_H * 10) % VIEW_H));
+      ctx.fillRect(rx, ry, 1, 1);
+    }
+  } else if (state.weather === 'nublado') {
+    ctx.fillStyle = 'rgba(35, 45, 60, 0.16)';
+    ctx.fillRect(Math.round(cam.x), Math.round(cam.y), VIEW_W, VIEW_H);
+  }
+}
+
+function drawPlots(t) {
+  for (const p of World.plots) {
+    const px = p.x * TILE, py = p.y * TILE;
+    if (px + TILE < cam.x - 24 || px > cam.x + VIEW_W + 24) continue;
+    if (py + TILE < cam.y - 24 || py > cam.y + VIEW_H + 24) continue;
+    const key = p.x + ',' + p.y;
+    const plot = state.plots[key];
+    drawSoil(px, py, plot ? plot.watered : false);
+    if (plot) drawCrop(px, py, plot, t);
+  }
+}
+
+function drawSoil(px, py, wet) {
+  ctx.fillStyle = wet ? '#5a3b26' : '#7a5236';
+  ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+  ctx.fillStyle = wet ? '#4a2f1e' : '#6a4529';
+  ctx.fillRect(px + 1, py + 5, TILE - 2, 1);
+  ctx.fillRect(px + 1, py + 10, TILE - 2, 1);
+  if (wet) {
+    ctx.fillStyle = 'rgba(120,180,255,0.18)';
+    ctx.fillRect(px + 1, py + 1, TILE - 2, 2);
+  }
+}
+
+function drawCrop(px, py, plot, t) {
+  const crop = CROPS[plot.crop];
+  const cx = px + 8;
+  const base = py + 14;
+  const ready = plot.stage >= crop.days;
+
+  if (!plot.watered && !ready) {
+    ctx.fillStyle = '#5a3b26';
+    ctx.fillRect(cx - 3, base - 2, 6, 2);
+    ctx.fillStyle = '#c9a56a';
+    ctx.fillRect(cx - 1, base - 3, 2, 2);
+    const dy = Math.round(Math.sin(t * 3 + px) * 1);
+    ctx.fillStyle = '#7fd3ff';
+    ctx.fillRect(cx - 1, py + 2 + dy, 2, 3);
+    return;
+  }
+
+  if (ready) {
+    ctx.fillStyle = '#2f6b34';
+    ctx.fillRect(cx - 1, base - 8, 2, 8);
+    ctx.fillStyle = crop.leaf;
+    ctx.fillRect(cx - 5, base - 8, 4, 3);
+    ctx.fillRect(cx + 1, base - 7, 4, 3);
+    ctx.fillStyle = crop.leaf2;
+    ctx.fillRect(cx - 4, base - 11, 3, 3);
+    ctx.fillRect(cx + 1, base - 10, 3, 3);
+    ctx.fillStyle = crop.fruit;
+    ctx.fillRect(cx - 3, base - 5, 4, 4);
+    if (Math.sin(t * 4 + px) > 0) {
+      ctx.fillStyle = '#fff7c2';
+      ctx.fillRect(cx + 4, base - 12, 1, 1);
+    }
+    return;
+  }
+
+  const ratio = crop.days > 0 ? plot.stage / crop.days : 1;
+  const h = 2 + Math.floor(ratio * 6);
+  ctx.fillStyle = '#3f7a33';
+  ctx.fillRect(cx, base - h, 1, h);
+  ctx.fillStyle = crop.leaf;
+  ctx.fillRect(cx - 2, base - h, 2, 2);
+  ctx.fillRect(cx + 1, base - h + 1, 2, 2);
+  if (ratio > 0.4) {
+    ctx.fillStyle = crop.leaf2;
+    ctx.fillRect(cx - 3, base - h + 3, 2, 2);
+    ctx.fillRect(cx + 2, base - h + 3, 2, 2);
+  }
+}
+
+function drawEntities(t) {
+  const list = [];
+  for (const d of World.decor) {
+    const dx = d.tx * TILE, dy = d.ty * TILE;
+    if (dx + (d.w || 1) * TILE < cam.x - 40 || dx > cam.x + VIEW_W + 40) continue;
+    if (dy + (d.h || 1) * TILE < cam.y - 130 || dy > cam.y + VIEW_H + 40) continue;
+    list.push(d);
+  }
+  list.push({ type: 'player', baseY: player.y });
+  const tAnim = t || 0;
+  for (const ch of state.chickens) {
+    const cx = ch.x !== undefined ? ch.x : ch.tx * TILE + 8;
+    const cy = ch.y !== undefined ? ch.y : ch.ty * TILE + 10;
+    const bob = ch.moving && Math.sin(tAnim * 12 + cx) > 0 ? 1 : 0;
+    list.push({ type: 'chicken', x: cx, y: cy, dir: ch.dir || 1, bob, baseY: cy + 2 });
+  }
+  for (const e of state.eggs) {
+    list.push({ type: 'egg', x: e.x, y: e.y, age: e.age, baseY: e.y });
+  }
+  if (state.animals['1']) {
+    for (const pig of state.animals['1']) {
+      const px = pig.x !== undefined ? pig.x : pig.tx * TILE + 8;
+      const py = pig.y !== undefined ? pig.y : pig.ty * TILE + 12;
+      const bob = pig.moving && Math.sin(tAnim * 9 + px) > 0 ? 1 : 0;
+      list.push({ type: 'pig', x: px, y: py, dir: pig.dir || 1, hunger: pig.hunger, maxHunger: pig.maxHunger || 40, bob, baseY: py + 2 });
+    }
+  }
+  if (state.animals['5']) {
+    for (const horse of state.animals['5']) {
+      const hx = horse.rx, hy = horse.ry;
+      // Se o jogador estiver montado no cavalo selado e correndo, o cavalo segue o jogador
+      if (horse.saddled && state.saddle) continue;
+      const bob = horse.moving && Math.sin(tAnim * 10 + hx) > 0 ? 1 : 0;
+      list.push({ type: 'horse', rx: hx, ry: hy, dir: horse.dir || 1, saddled: horse.saddled, bob, baseY: hy + 4 });
+    }
+  }
+  for (let y = 18; y < MAP_H - 2; y++) {
+    for (let x = 26; x < MAP_W - 2; x++) {
+      const cell = World.get(x, y);
+      if (cell && cell.startsWith('fish-')) {
+        const fishId = cell.replace('fish-', '');
+        const swim = Math.sin(tAnim * 3 + x + y) * 2.5;
+        list.push({ type: 'fish', id: fishId, x: x * TILE + 8 + swim, y: y * TILE + 8, baseY: y * TILE + 8 });
+      }
+    }
+  }
+  list.sort((a, b) => a.baseY - b.baseY);
+  for (const d of list) {
+    switch (d.type) {
+      case 'player': drawPlayer(t); break;
+      case 'tree': World.drawTree(ctx, d); break;
+      case 'house': World.drawHouse(ctx, d); break;
+      case 'shop': World.drawShop(ctx, d); break;
+      case 'well': World.drawWell(ctx, d); break;
+      case 'scarecrow': World.drawScarecrow(ctx, d); break;
+      case 'coop': World.drawCoop(ctx, d); break;
+      case 'penn': World.drawPenn(ctx, d); break;
+      case 'stables': World.drawStable(ctx, d); break;
+      case 'chicken': {
+        const px = Math.round(d.x) - 3, py = Math.round(d.y) - 3 - (d.bob || 0);
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(px, Math.round(d.y) + 1, 6, 2);
+        ctx.fillStyle = '#fff8e7';
+        ctx.fillRect(px, py, 6, 5);
+        const hx = d.dir >= 0 ? px + 4 : px - 1;
+        ctx.fillRect(hx, py - 2, 3, 3);
+        ctx.fillStyle = '#e0483a';
+        ctx.fillRect(hx + 1, py - 3, 2, 1);
+        ctx.fillStyle = '#f2c14e';
+        ctx.fillRect(d.dir >= 0 ? hx + 3 : hx - 1, py - 1, 1, 1);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(hx + 1, py - 1, 1, 1);
+        break;
+      }
+      case 'unlocked': World.drawUnlocked(ctx, d); break;
+      case 'egg':
+        ctx.fillStyle = '#ffe8b1';
+        ctx.fillRect(Math.round(d.x) - 2, Math.round(d.y) - 2, 4, 4);
+        ctx.fillStyle = '#f5c18e';
+        ctx.fillRect(Math.round(d.x) - 1, Math.round(d.y) - 1, 2, 2);
+        break;
+      case 'pig': {
+        const by = d.bob ? 1 : 0;
+        const px = Math.round(d.x), py = Math.round(d.y);
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(px - 5, py + 2, 10, 2);
+        ctx.fillStyle = '#f29cb7';
+        ctx.fillRect(px - 5, py - 3 - by, 10, 6);
+        ctx.fillStyle = '#ffbfd3';
+        const snoutX = d.dir >= 0 ? px + 3 : px - 6;
+        ctx.fillRect(snoutX, py - 2 - by, 3, 3);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(d.dir >= 0 ? px + 3 : px - 4, py - 3 - by, 1, 1);
+        // Indicador de fome
+        if (d.hunger >= d.maxHunger * 0.7) {
+          ctx.fillStyle = '#ff6b6b';
+          ctx.fillRect(px - 1, py - 9, 2, 3);
+          ctx.fillRect(px - 1, py - 5, 2, 1);
+        }
+        break;
+      }
+      case 'horse': {
+        const hy = Math.round(d.ry) - (d.bob ? 1 : 0);
+        const hx = Math.round(d.rx);
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(hx - 7, Math.round(d.ry) + 6, 14, 2);
+        ctx.fillStyle = '#8b5a2b';
+        ctx.fillRect(hx - 7, hy - 2, 14, 9);
+        const headX = d.dir >= 0 ? hx + 4 : hx - 9;
+        ctx.fillRect(headX, hy - 7, 5, 6);
+        if (d.saddled) {
+          ctx.fillStyle = '#d9534a';
+          ctx.fillRect(hx - 3, hy - 3, 6, 4);
+        }
+        ctx.fillStyle = '#000';
+        ctx.fillRect(d.dir >= 0 ? headX + 3 : headX + 1, hy - 6, 1, 1);
+        break;
+      }
+      case 'fish': {
+        const fish = FISH[d.id] || FISH.truta;
+        const fx = Math.round(d.x), fy = Math.round(d.y);
+        ctx.fillStyle = fish.color || '#4a90e2';
+        const w = d.id === 'bagre' ? 8 : d.id === 'truta' ? 6 : 5;
+        ctx.fillRect(fx - Math.floor(w / 2), fy - 2, w, 3);
+        ctx.fillRect(fx - Math.floor(w / 2) - 2, fy - 3, 2, 5);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(fx + Math.floor(w / 2) - 2, fy - 1, 1, 1);
+        break;
+      }
+    }
+  }
+}
+
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 60,
+      vy: -20 - Math.random() * 60,
+      life: 0.45 + Math.random() * 0.4,
+      color,
+      size: Math.random() < 0.5 ? 1 : 2,
+    });
+  }
+}
+
+function drawParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 220 * dt;
+  }
+  for (const p of particles) {
+    ctx.globalAlpha = Math.min(1, p.life * 3);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawGhost() {
+  if (!state.buildMode) return;
+  const tgt = targetTile();
+  const item = BUILD_MAP[state.buildMode];
+  if (!item) return;
+  const px = tgt.tx * TILE, py = tgt.ty * TILE;
+  const reqLevel = item.id === 'penn' ? 1 : item.id === 'track' ? 3 : (item.id === 'stables' || item.id === 'moto') ? 5 : 1;
+  const ok = World.isBuildable(tgt.tx, tgt.ty) && state.money >= item.price && state.level >= reqLevel;
+  ctx.fillStyle = ok ? 'rgba(120,255,140,0.36)' : 'rgba(255,90,80,0.36)';
+  ctx.fillRect(px, py, TILE, TILE);
+  ctx.fillStyle = ok ? '#8dff9d' : '#ff8d80';
+  ctx.fillRect(px, py, TILE, 1);
+  ctx.fillRect(px, py + TILE - 1, TILE, 1);
+  ctx.fillRect(px, py, 1, TILE);
+  ctx.fillRect(px + TILE - 1, py, 1, TILE);
+  // Ponto central pulsante
+  ctx.fillRect(px + 7, py + 7, 2, 2);
+}
+
+function drawTint() {
+  const h = state.time / 60;
+  let a = 0;
+  let c = '10,20,60';
+  if (h < 6.5) { a = 0.45; c = '10,18,50'; }
+  else if (h < 8) { a = lerp(0.45, 0, (h - 6.5) / 1.5); c = '60,40,70'; }
+  else if (h < 17) { a = 0; }
+  else if (h < 19) { a = lerp(0, 0.3, (h - 17) / 2); c = '80,35,30'; }
+  else if (h < 20) { a = lerp(0.3, 0.42, h - 19); c = '40,30,70'; }
+  else { a = 0.42; c = '10,16,55'; }
+  if (a > 0.01) {
+    ctx.fillStyle = 'rgba(' + c + ',' + a + ')';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+function drawFade() {
+  if (state.fade > 0.005) {
+    ctx.fillStyle = 'rgba(0,0,0,' + state.fade + ')';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+function drawPlayer(t) {
+  const x = Math.round(player.x);
+  const y = Math.round(player.y);
+  const step = player.moving ? Math.floor(player.walk) % 2 : 0;
+  const ridingHorse = !!state.saddle;
+  const ridingMoto = state.hasMoto && (keys.ShiftLeft || keys.ShiftRight || touchState.sprint) && !ridingHorse;
+  const mountOffset = ridingHorse ? 5 : (ridingMoto ? 2 : 0);
+  const fy = y - step - mountOffset;
+  const female = state.playerGender === 'feminino';
+
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(x - 6, y - 2, 12, 3);
+
+  // Cavalo montado
+  if (ridingHorse) {
+    const hb = step;
+    const facingLeft = player.dir === 'left';
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fillRect(x - 8, y - 8 - hb, 16, 7);
+    ctx.fillRect(facingLeft ? x - 10 : x + 5, y - 13 - hb, 5, 6);
+    ctx.fillStyle = '#5c3818';
+    ctx.fillRect(x - 7, y - 2, 2, 3 - hb);
+    ctx.fillRect(x + 5, y - 2, 2, 3 - (1 - hb));
+    ctx.fillStyle = '#d9534a';
+    ctx.fillRect(x - 3, y - 9 - hb, 6, 3);
+  }
+
+  // Mota se adquirida e acelerando
+  if (ridingMoto) {
+    ctx.fillStyle = '#d9534a';
+    ctx.fillRect(x - 9, y - 6, 18, 4);
+    ctx.fillStyle = '#f2c14e';
+    ctx.fillRect(x - 2, y - 8, 5, 2);
+    ctx.fillStyle = '#222';
+    ctx.fillRect(x - 9, y - 3, 4, 3);
+    ctx.fillRect(x + 5, y - 3, 4, 3);
+  }
+
+  if (female) {
+    ctx.fillStyle = '#5a3218';
+    ctx.fillRect(x - 5, fy - 21, 10, 10);
+    ctx.fillRect(x - 6, fy - 14, 2, 6);
+    ctx.fillRect(x + 4, fy - 14, 2, 6);
+  }
+
+  if (female) {
+    ctx.fillStyle = '#d95f7a';
+    ctx.fillRect(x - 6, fy - 10, 12, 5);
+    ctx.fillStyle = '#d8a878';
+    ctx.fillRect(x - 3, fy - 5, 2, 5);
+    ctx.fillRect(x + 1, fy - 5, 2, 5);
+  } else {
+    ctx.fillStyle = '#3b4a7a';
+    ctx.fillRect(x - 4, fy - 6, 3, 6);
+    ctx.fillRect(x + 1, fy - 6, 3, 6);
+    ctx.fillStyle = '#2a2a33';
+    ctx.fillRect(x - 4, fy - 2, 3, 2);
+    ctx.fillRect(x + 1, fy - 2, 3, 2);
+  }
+
+  ctx.fillStyle = female ? '#e86a8a' : '#4a6fae';
+  ctx.fillRect(x - 5, fy - 14, 10, female ? 5 : 8);
+  if (!female) {
+    ctx.fillStyle = '#3a558c';
+    ctx.fillRect(x - 5, fy - 8, 10, 2);
+  }
+
+  ctx.fillStyle = female ? '#f0d0b0' : '#e8b64c';
+  ctx.fillRect(x - 6, fy - 14, 2, 6);
+  ctx.fillRect(x + 4, fy - 14, 2, 6);
+  ctx.fillStyle = '#f0c49a';
+  ctx.fillRect(x - 6, fy - 9, 2, 2);
+  ctx.fillRect(x + 4, fy - 9, 2, 2);
+
+  ctx.fillStyle = '#f7cba8';
+  ctx.fillRect(x - 4, fy - 20, 8, 7);
+
+  ctx.fillStyle = female ? '#5a3218' : '#6b4423';
+  ctx.fillRect(x - 4, fy - 20, 8, female ? 3 : 2);
+  if (female) {
+    ctx.fillRect(x - 5, fy - 19, 1, 4);
+    ctx.fillRect(x + 4, fy - 19, 1, 4);
+  }
+
+  ctx.fillStyle = '#e3b35c';
+  ctx.fillRect(x - 6, fy - 22, 12, 2);
+  ctx.fillRect(x - 3, fy - 25, 6, 3);
+  ctx.fillStyle = female ? '#d95f7a' : '#8a5a2b';
+  ctx.fillRect(x - 3, fy - 23, 6, 1);
+
+  ctx.fillStyle = '#2a2118';
+  if (player.dir === 'down') {
+    ctx.fillRect(x - 3, fy - 17, 1, 2);
+    ctx.fillRect(x + 2, fy - 17, 1, 2);
+  } else if (player.dir === 'left') {
+    ctx.fillRect(x - 4, fy - 17, 1, 2);
+    ctx.fillRect(x - 1, fy - 17, 1, 2);
+  } else if (player.dir === 'right') {
+    ctx.fillRect(x + 1, fy - 17, 1, 2);
+    ctx.fillRect(x + 3, fy - 17, 1, 2);
+  }
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+const Render = { draw, burst, worldToScreen, resize, cam };
+
+/* =========================================================
+   4. INTERFACE DO USUÁRIO (ui.js)
+   ========================================================= */
+const UI = (() => {
+  const $ = id => document.getElementById(id);
+  const els = {
+    money: $('money'),
+    day: $('day'),
+    clock: $('clock'),
+    waterFill: $('water-fill'),
+    waterText: $('water-text'),
+    hotbar: $('hotbar'),
+    toast: $('toast'),
+    prompt: $('prompt'),
+    floats: $('floats'),
+    shop: $('shop'),
+    shopMoney: $('shop-money'),
+    shopSeeds: $('shop-seeds'),
+    build: $('build'),
+    buildList: $('build-list'),
+    buildMoney: $('build-money'),
+    canLevel: $('can-level'),
+    upgrade: $('btn-upgrade'),
+    help: $('help'),
+    mute: $('btn-mute'),
+    levelDisplay: $('level-display'),
+    expBar: $('exp-bar'),
+    mainMenu: $('main-menu'),
+    pauseMenu: $('pause-menu'),
+    createMenu: $('create-menu'),
+    inventory: $('inventory'),
+    calendar: $('calendar'),
+    infoModal: $('info-modal'),
+    settingsModal: $('settings-modal'),
+    weatherIcon: $('weather-icon'),
+    weatherName: $('weather-name'),
+    weekday: $('weekday'),
+  };
+
+  const cache = {};
+  let toastTimer = 0;
+
+  function setText(key, el, text) {
+    if (!el) return;
+    if (cache[key] !== text) {
+      cache[key] = text;
+      el.textContent = text;
+    }
+  }
+
+  function showInfo(title, message, onConfirm) {
+    $('info-title').textContent = title;
+    $('info-body').textContent = message;
+    const actions = $('info-actions');
+    actions.innerHTML = '';
+    if (onConfirm) {
+      const btnCancel = document.createElement('button');
+      btnCancel.textContent = 'Cancelar';
+      btnCancel.style.background = 'rgba(255,255,255,0.1)';
+      btnCancel.style.color = '#fff';
+      btnCancel.onclick = () => els.infoModal.classList.add('hidden');
+      const btnYes = document.createElement('button');
+      btnYes.className = 'danger';
+      btnYes.textContent = 'Confirmar';
+      btnYes.onclick = () => {
+        els.infoModal.classList.add('hidden');
+        onConfirm();
+      };
+      actions.appendChild(btnCancel);
+      actions.appendChild(btnYes);
+    } else {
+      const btnOk = document.createElement('button');
+      btnOk.className = 'primary';
+      btnOk.textContent = 'Fechar';
+      btnOk.onclick = () => els.infoModal.classList.add('hidden');
+      actions.appendChild(btnOk);
+    }
+    els.infoModal.classList.remove('hidden');
+  }
+
+  function setPrompt(html) {
+    if (cache.prompt === html) return;
+    cache.prompt = html;
+    if (!html) els.prompt.classList.add('hidden');
+    else {
+      els.prompt.innerHTML = html;
+      els.prompt.classList.remove('hidden');
+    }
+  }
+
+  function promptVisible() {
+    return !!cache.prompt;
+  }
+
+  function positionPrompt(x, y) {
+    const w = els.prompt.offsetWidth || 120;
+    const h = els.prompt.offsetHeight || 28;
+    const px = Math.max(w / 2 + 6, Math.min(window.innerWidth - w / 2 - 6, x));
+    const py = Math.max(h + 60, Math.min(window.innerHeight - 8, y));
+    els.prompt.style.left = Math.round(px) + 'px';
+    els.prompt.style.top = Math.round(py) + 'px';
+  }
+
+  function toast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2400);
+  }
+
+  function float(text, x, y, color) {
+    const d = document.createElement('div');
+    d.className = 'float';
+    d.textContent = text;
+    d.style.left = Math.round(x) + 'px';
+    d.style.top = Math.round(y) + 'px';
+    if (color) d.style.color = color;
+    els.floats.appendChild(d);
+    setTimeout(() => d.remove(), 1000);
+  }
+
+  function anyPanelOpen() {
+    return state.shopOpen || state.buildOpen || state.helpOpen ||
+      (els.pauseMenu && !els.pauseMenu.classList.contains('hidden')) ||
+      (els.mainMenu && !els.mainMenu.classList.contains('hidden')) ||
+      (els.createMenu && !els.createMenu.classList.contains('hidden')) ||
+      (els.inventory && !els.inventory.classList.contains('hidden')) ||
+      (els.calendar && !els.calendar.classList.contains('hidden')) ||
+      (els.infoModal && !els.infoModal.classList.contains('hidden')) ||
+      (els.settingsModal && !els.settingsModal.classList.contains('hidden'));
+  }
+
+  function openSettings() {
+    if (els.settingsModal) els.settingsModal.classList.remove('hidden');
+    syncSettingsUI();
+  }
+
+  function closeSettings() {
+    if (els.settingsModal) els.settingsModal.classList.add('hidden');
+  }
+
+  function syncSettingsUI() {
+    const soundBtn = $('set-sound-btn');
+    if (soundBtn) {
+      soundBtn.textContent = state.muted ? 'Desligado 🔇' : 'Ligado 🔊';
+      soundBtn.classList.toggle('active', !state.muted);
+    }
+    const forceBtn = $('set-force-touch');
+    if (forceBtn) {
+      forceBtn.textContent = state.forceTouch ? 'Sempre Visível' : 'Automático';
+      forceBtn.classList.toggle('active', !!state.forceTouch);
+    }
+    document.querySelectorAll('#set-touch-size .seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.size === (state.touchSize || 'md'));
+    });
+    const mob = $('mobile-controls');
+    if (mob) {
+      mob.classList.toggle('force-show', !!state.forceTouch);
+      mob.classList.remove('size-sm', 'size-md', 'size-lg');
+      mob.classList.add('size-' + (state.touchSize || 'md'));
+    }
+  }
+
+  function openInventory() {
+    if (els.inventory) els.inventory.classList.remove('hidden');
+    setPrompt(null);
+    refreshInventory();
+  }
+  function closeInventory() {
+    if (els.inventory) els.inventory.classList.add('hidden');
+  }
+  function openCalendar() {
+    if (els.calendar) els.calendar.classList.remove('hidden');
+    setPrompt(null);
+    refreshCalendar();
+  }
+  function closeCalendar() {
+    if (els.calendar) els.calendar.classList.add('hidden');
+  }
+
+  function openMainMenu() {
+    if (els.pauseMenu) els.pauseMenu.classList.add('hidden');
+    if (els.mainMenu) els.mainMenu.classList.remove('hidden');
+    if (typeof pauseGame === 'function') pauseGame();
+    setPrompt(null);
+  }
+
+  function closeMainMenu() {
+    if (els.mainMenu) els.mainMenu.classList.add('hidden');
+    if (typeof startGame === 'function') startGame();
+  }
+
+  function openPauseMenu() {
+    if (els.pauseMenu) els.pauseMenu.classList.remove('hidden');
+    if (typeof pauseGame === 'function') pauseGame();
+    setPrompt(null);
+  }
+
+  function closePauseMenu() {
+    if (els.pauseMenu) els.pauseMenu.classList.add('hidden');
+    if (typeof startGame === 'function') startGame();
+  }
+
+  function closeAllPanels() {
+    if (state.shopOpen) closeShop();
+    if (state.buildOpen) closeBuild();
+    if (state.helpOpen) closeHelp();
+    if (els.pauseMenu) els.pauseMenu.classList.add('hidden');
+    if (els.inventory) els.inventory.classList.add('hidden');
+    if (els.calendar) els.calendar.classList.add('hidden');
+    if (els.infoModal) els.infoModal.classList.add('hidden');
+    if (els.settingsModal) els.settingsModal.classList.add('hidden');
+    if (typeof startGame === 'function') startGame();
+  }
+
+  function openShop() {
+    state.shopOpen = true;
+    els.shop.classList.remove('hidden');
+    setPrompt(null);
+    updateShop();
+    sfx('open');
+  }
+
+  function closeShop() {
+    state.shopOpen = false;
+    els.shop.classList.add('hidden');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+
+  function openBuild() {
+    state.buildOpen = true;
+    els.build.classList.remove('hidden');
+    setPrompt(null);
+    updateBuild();
+    sfx('open');
+  }
+
+  function closeBuild() {
+    state.buildOpen = false;
+    els.build.classList.add('hidden');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+
+  function openHelp() {
+    state.helpOpen = true;
+    els.help.classList.remove('hidden');
+    setPrompt(null);
+  }
+
+  function closeHelp() {
+    state.helpOpen = false;
+    els.help.classList.add('hidden');
+  }
+
+  function updateShop() {
+    setText('shopMoney', els.shopMoney, String(state.money));
+    for (const btn of els.shopSeeds.querySelectorAll('button.buy[data-id]')) {
+      const crop = CROPS[btn.dataset.id];
+      if (!crop) continue;
+      const dis = state.money < crop.price;
+      if (btn.disabled !== dis) btn.disabled = dis;
+    }
+    for (const btn of els.shopSeeds.querySelectorAll('button.buy[data-sell]')) {
+      const dis = (state.harvest[btn.dataset.sell] || 0) <= 0;
+      if (btn.disabled !== dis) btn.disabled = dis;
+    }
+    for (const btn of els.shopSeeds.querySelectorAll('button.buy[data-fish]')) {
+      const id = btn.dataset.fish;
+      const dis = (state.fishInventory[id] || 0) <= 0;
+      if (btn.disabled !== dis) btn.disabled = dis;
+    }
+    for (const el of els.shopSeeds.querySelectorAll('.harvest-owned')) {
+      const id = el.dataset.harvest;
+      const txt = 'Colhida: ' + (state.harvest[id] || 0);
+      if (el.textContent !== txt) el.textContent = txt;
+    }
+    for (const el of els.shopSeeds.querySelectorAll('.owned')) {
+      const id = el.dataset.owned;
+      if (!id) continue;
+      const txt = 'Sementes: ' + (state.seeds[id] || 0);
+      if (el.textContent !== txt) el.textContent = txt;
+    }
+    for (const el of els.shopSeeds.querySelectorAll('.fish-owned')) {
+      const id = el.dataset.fish;
+      const txt = 'No inventário: ' + (state.fishInventory[id] || 0);
+      if (el.textContent !== txt) el.textContent = txt;
+    }
+    for (const el of els.shopSeeds.querySelectorAll('.food-owned')) {
+      const txt = 'Ração: ' + state.fishFood;
+      if (el.textContent !== txt) el.textContent = txt;
+    }
+  }
+
+  function updateBuild() {
+    setText('buildMoney', els.buildMoney, String(state.money));
+    for (const btn of els.buildList.children) {
+      const item = BUILD_MAP[btn.dataset.id];
+      const req = item.desc.match(/nível (\d+)\+/);
+      const reqLevel = req ? parseInt(req[1], 10) : 1;
+      const locked = state.level < reqLevel || (item.id === 'moto' && !state.motoKey);
+      const dis = state.money < item.price || locked;
+      if (btn.disabled !== dis) btn.disabled = dis;
+      btn.title = locked ? 'Requer nível ' + reqLevel + '+' : item.desc;
+    }
+    const price = 45 + 30 * state.canLevel;
+    setText('upgradePrice', els.upgrade, 'Melhorar · ' + price + ' 💰');
+    if (els.upgrade && els.upgrade.disabled !== (state.money < price)) els.upgrade.disabled = state.money < price;
+    setText('canLevelText', els.canLevel, String(state.canLevel));
+  }
+
+  function refreshInventory() {
+    const el = $('inv-content');
+    if (!el) return;
+    const p = state.playerName || 'Fazendeiro';
+    const g = state.playerGender === 'feminino' ? '👩' : '👨';
+    let html = '<div class="inv-section">' + g + ' ' + p + ' · Dia ' + state.day + ' · Nível ' + state.level + '</div>';
+    html += '<div class="inv-row"><span class="ico">💰</span><span class="name">Dinheiro</span><span class="qtd">' + state.money + '</span></div>';
+    html += '<div class="inv-row"><span class="ico">💧</span><span class="name">Regador</span><span class="qtd">' + Math.floor(state.water) + '/' + state.canCap + '</span></div>';
+    html += '<div class="inv-section">Sementes</div>';
+    for (const crop of CROP_LIST) {
+      html += '<div class="inv-row"><span class="ico">' + crop.emoji + '</span><span class="name">' + crop.name + '</span><span class="qtd">' + (state.seeds[crop.id] || 0) + '</span></div>';
+    }
+    html += '<div class="inv-section">Colheitas (venda na loja)</div>';
+    for (const crop of CROP_LIST) {
+      html += '<div class="inv-row"><span class="ico">' + crop.emoji + '</span><span class="name">' + crop.name + '</span><span class="qtd">' + (state.harvest[crop.id] || 0) + '</span></div>';
+    }
+    html += '<div class="inv-section">Peixes</div>';
+    for (const fish of FISH_LIST) {
+      html += '<div class="inv-row"><span class="ico">' + fish.emoji + '</span><span class="name">' + fish.name + '</span><span class="qtd">' + (state.fishInventory[fish.id] || 0) + '</span></div>';
+    }
+    html += '<div class="inv-row"><span class="ico">🌾</span><span class="name">Ração para peixes</span><span class="qtd">' + state.fishFood + '</span></div>';
+    html += '<div class="inv-section">Animais e Veículos</div>';
+    html += '<div class="inv-row"><span class="ico">🐖</span><span class="name">Porcos</span><span class="qtd">' + ((state.animals['1'] || []).length) + '</span></div>';
+    html += '<div class="inv-row"><span class="ico">🐔</span><span class="name">Galinhas</span><span class="qtd">' + state.chickens.length + '</span></div>';
+    html += '<div class="inv-row"><span class="ico">🐎</span><span class="name">Cavalos</span><span class="qtd">' + ((state.animals['5'] || []).length) + '</span></div>';
+    html += '<div class="inv-row"><span class="ico">🏍️</span><span class="name">Mota</span><span class="qtd">' + (state.hasMoto ? 'Sim' : 'Não') + '</span></div>';
+    el.innerHTML = html;
+    setText('invMoney', $('inv-money'), String(state.money));
+  }
+
+  function refreshCalendar() {
+    const el = $('cal-content');
+    if (!el) return;
+    let html = '';
+    for (let d = 1; d <= 12; d++) {
+      const dayGlobal = state.day + d - 1;
+      const w = WEATHERS[weatherForDay(dayGlobal)];
+      const hoje = d === 1 ? 'hoje' : '';
+      html += '<div class="cal-day ' + hoje + '">' +
+        '<div class="d">' + (d === 1 ? 'Hoje' : 'Dia ' + dayGlobal) + '<br>' + DAYS_OF_WEEK[(dayGlobal - 1) % 7] + '</div>' +
+        '<div class="w">' + w.emoji + '</div>' +
+        '<div class="n">' + w.name + '</div>' +
+        '</div>';
+    }
+    el.innerHTML = html;
+  }
+
+  function refresh() {
+    setText('money', els.money, String(state.money));
+    setText('day', els.day, 'Dia ' + state.day);
+    setText('clock', els.clock, fmtClock(state.time));
+    const w = WEATHERS[state.weather] || WEATHERS.sol;
+    setText('weatherIcon', els.weatherIcon, w.emoji);
+    setText('weatherName', els.weatherName, w.name);
+    setText('weekday', els.weekday, DAYS_OF_WEEK[(state.day - 1) % 7]);
+    setText('waterText', els.waterText, Math.floor(state.water) + '/' + state.canCap);
+    const pct = Math.round((state.water / state.canCap) * 100);
+    if (cache.waterPct !== pct) {
+      cache.waterPct = pct;
+      els.waterFill.style.width = pct + '%';
+    }
+    setText('levelDisplay', els.levelDisplay, 'Nível ' + state.level);
+    const expNext = state.level * 100;
+    if (els.expBar) els.expBar.style.width = ((state.exp / expNext) * 100).toFixed(1) + '%';
+    if (cache.muted !== state.muted) {
+      cache.muted = state.muted;
+      els.mute.textContent = state.muted ? '🔇' : '🔊';
+    }
+    for (const slot of els.hotbar.children) {
+      const id = slot.dataset.id;
+      const n = state.seeds[id] || 0;
+      if (cache['n_' + id] !== n) {
+        cache['n_' + id] = n;
+        slot.querySelector('.count').textContent = n;
+      }
+      slot.classList.toggle('active', id === state.selected);
+      slot.classList.toggle('empty', n === 0);
+    }
+    if (state.shopOpen) updateShop();
+    if (state.buildOpen) updateBuild();
+  }
+
+  function updateContinueButton() {
+    const continueBtn = $('continue-btn');
+    if (!continueBtn) return;
+    let hasSave = false;
+    try { hasSave = !!localStorage.getItem(SAVE_KEY); } catch (err) {}
+    continueBtn.style.display = hasSave ? 'block' : 'none';
+  }
+
+  function resetGame() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (err) {}
+    state.money = 30;
+    state.seeds = { alface: 4, tomate: 0, abobora: 0 };
+    state.selected = 'alface';
+    state.water = 10;
+    state.canCap = 10;
+    state.canLevel = 0;
+    state.day = 1;
+    state.time = 7 * 60;
+    state.plots = {};
+    state.structures = [];
+    state.chickens = [];
+    state.eggs = [];
+    state.exp = 0;
+    state.level = 1;
+    state.animals = {};
+    state.saddle = null;
+    state.buildMode = null;
+    state.fade = 0;
+    state.sleeping = false;
+    state.hasMoto = false;
+    state.motoKey = false;
+    state.areaDesbloqueadas = [];
+    state.fishInventory = { truta: 0, carpa: 0, bagre: 0 };
+    state.fishFood = 3;
+    state.fishFed = 0;
+    state.harvest = { alface: 0, tomate: 0, abobora: 0 };
+    state.weather = weatherForDay(1);
+    player.x = 7.5 * TILE;
+    player.y = 9.6 * TILE;
+    player.dir = 'down';
+    World.initMap();
+    closeAllPanels();
+    refresh();
+  }
+
+  function init() {
+    CROP_LIST.forEach((crop, i) => {
+      const b = document.createElement('button');
+      b.className = 'slot';
+      b.dataset.id = crop.id;
+      b.innerHTML =
+        '<span class="key">' + (i + 1) + '</span>' +
+        '<span class="emoji">' + crop.emoji + '</span>' +
+        '<span class="count">0</span>' +
+        '<span class="label">' + crop.name + '</span>';
+      b.addEventListener('click', () => { selectSeed(crop.id); b.blur(); });
+      els.hotbar.appendChild(b);
+    });
+
+    CROP_LIST.forEach(crop => {
+      const card = document.createElement('div');
+      card.className = 'seed-card';
+      card.innerHTML =
+        '<div class="seed-emoji">' + crop.emoji + '</div>' +
+        '<h3>' + crop.name + '</h3>' +
+        '<p class="seed-meta">Cresce em ' + crop.days + ' dia' + (crop.days > 1 ? 's' : '') + '</p>' +
+        '<p class="seed-meta">Semente · ' + crop.price + ' 💰</p>' +
+        '<p class="owned" data-owned="' + crop.id + '">Sementes: 0</p>' +
+        '<p class="owned harvest-owned" data-harvest="' + crop.id + '">Colhida: 0</p>' +
+        '<div class="card-btns">' +
+        '<button class="buy" data-id="' + crop.id + '">Comprar · ' + crop.price + ' 💰</button>' +
+        '<button class="buy sell" data-sell="' + crop.id + '">Vender · ' + crop.sell + ' 💰</button>' +
+        '</div>';
+      card.querySelector('button[data-id]').addEventListener('click', ev => { buySeed(crop.id); ev.currentTarget.blur(); });
+      card.querySelector('button[data-sell]').addEventListener('click', ev => { sellHarvest(crop.id); ev.currentTarget.blur(); });
+      els.shopSeeds.appendChild(card);
+    });
+
+    FISH_LIST.forEach(fish => {
+      const card = document.createElement('div');
+      card.className = 'seed-card';
+      card.innerHTML =
+        '<div class="seed-emoji">' + fish.emoji + '</div>' +
+        '<h3>' + fish.name + '</h3>' +
+        '<p class="seed-meta">Pesque no lago</p>' +
+        '<p class="seed-meta">Vende por ' + fish.priceSell + ' 💰</p>' +
+        '<p class="owned fish-owned" data-fish="' + fish.id + '">No inventário: 0</p>' +
+        '<button class="buy sell" data-fish="' + fish.id + '">Vender · ' + fish.priceSell + ' 💰</button>';
+      card.querySelector('button').addEventListener('click', ev => { sellFish(fish.id); ev.currentTarget.blur(); });
+      els.shopSeeds.appendChild(card);
+    });
+
+    const foodCard = document.createElement('div');
+    foodCard.className = 'seed-card';
+    foodCard.innerHTML =
+      '<div class="seed-emoji">🌾</div>' +
+      '<h3>Ração</h3>' +
+      '<p class="seed-meta">Alimente os peixes</p>' +
+      '<p class="owned food-owned">Ração: 0</p>' +
+      '<button class="buy food-btn">Comprar · 10 💰</button>';
+    foodCard.querySelector('button').addEventListener('click', ev => { buyFishFood(); ev.currentTarget.blur(); });
+    els.shopSeeds.appendChild(foodCard);
+
+    BUILD_ITEMS.forEach(item => {
+      const b = document.createElement('button');
+      b.className = 'build-item';
+      b.dataset.id = item.id;
+      b.innerHTML =
+        '<span class="bi-emoji">' + item.emoji + '</span>' +
+        '<span class="bi-main"><b>' + item.name + '</b><small>' + item.desc + '</small></span>' +
+        '<span class="bi-price">' + item.price + ' 💰</span>';
+      b.addEventListener('click', () => { startBuild(item.id); b.blur(); });
+      els.buildList.appendChild(b);
+    });
+
+    const playBtn = $('play-btn');
+    let selectedGender = 'masculino';
+    if (playBtn) playBtn.addEventListener('click', () => {
+      if (els.createMenu) els.createMenu.classList.remove('hidden');
+    });
+    if ($('close-create')) $('close-create').addEventListener('click', () => els.createMenu.classList.add('hidden'));
+
+    document.querySelectorAll('.gender-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.gender-btn').forEach(x => x.classList.remove('selected'));
+        b.classList.add('selected');
+        selectedGender = b.dataset.gender;
+      });
+    });
+
+    const startBtn = $('start-btn');
+    if (startBtn) startBtn.addEventListener('click', () => {
+      const nameInput = $('player-name');
+      state.playerName = nameInput && nameInput.value.trim() ? nameInput.value.trim() : 'Fazendeiro';
+      state.playerGender = selectedGender;
+      state.created = true;
+      if (els.createMenu) els.createMenu.classList.add('hidden');
+      resetGame();
+      save();
+      closeMainMenu();
+    });
+
+    updateContinueButton();
+    const continueBtn = $('continue-btn');
+    if (continueBtn) {
+      continueBtn.addEventListener('click', () => {
+        load();
+        closeMainMenu();
+        refresh();
+      });
+    }
+
+    const optionsBtn = $('options-btn');
+    if (optionsBtn) optionsBtn.addEventListener('click', openSettings);
+    const pauseOptionsBtn = $('pause-options-btn');
+    if (pauseOptionsBtn) pauseOptionsBtn.addEventListener('click', openSettings);
+
+    if ($('close-settings')) $('close-settings').addEventListener('click', closeSettings);
+    if ($('save-close-settings')) $('save-close-settings').addEventListener('click', () => { save(); closeSettings(); });
+    if ($('set-sound-btn')) $('set-sound-btn').addEventListener('click', () => {
+      toggleMute();
+      syncSettingsUI();
+    });
+    document.querySelectorAll('#set-touch-size .seg-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        state.touchSize = b.dataset.size;
+        syncSettingsUI();
+        save();
+      });
+    });
+    if ($('set-force-touch')) $('set-force-touch').addEventListener('click', () => {
+      state.forceTouch = !state.forceTouch;
+      syncSettingsUI();
+      save();
+    });
+    if ($('set-reset-btn')) $('set-reset-btn').addEventListener('click', () => {
+      closeSettings();
+      restart();
+    });
+    if (els.settingsModal) els.settingsModal.addEventListener('click', e => { if (e.target === els.settingsModal) closeSettings(); });
+
+    const creditsBtn = $('credits-btn');
+    if (creditsBtn) creditsBtn.addEventListener('click', () => {
+      showInfo(
+        '🌾 Fazendinha da Patota',
+        'Criado por Dominick ❤️\n\nSimulador de fazenda 2D em pixel art.\nAdaptado para Desktop e Dispositivos Móveis.'
+      );
+    });
+
+    if ($('btn-inventory')) $('btn-inventory').addEventListener('click', openInventory);
+    if ($('cal-btn')) $('cal-btn').addEventListener('click', openCalendar);
+    if ($('resume-btn')) $('resume-btn').addEventListener('click', closePauseMenu);
+    if ($('exit-btn')) $('exit-btn').addEventListener('click', () => { save(); openMainMenu(); });
+    if (els.mute) els.mute.addEventListener('click', toggleMute);
+    if ($('btn-help')) $('btn-help').addEventListener('click', openHelp);
+    if ($('btn-close-help')) $('btn-close-help').addEventListener('click', closeHelp);
+    if ($('close-help-x')) $('close-help-x').addEventListener('click', closeHelp);
+    if ($('close-shop')) $('close-shop').addEventListener('click', closeShop);
+    if ($('close-build')) $('close-build').addEventListener('click', closeBuild);
+    if ($('close-inv')) $('close-inv').addEventListener('click', closeInventory);
+    if ($('close-cal')) $('close-cal').addEventListener('click', closeCalendar);
+    if ($('close-info')) $('close-info').addEventListener('click', () => els.infoModal.classList.add('hidden'));
+    if ($('btn-restart')) $('btn-restart').addEventListener('click', restart);
+    if (els.upgrade) els.upgrade.addEventListener('click', () => { upgradeCan(); els.upgrade.blur(); });
+
+    els.shop.addEventListener('click', e => { if (e.target === els.shop) closeShop(); });
+    els.build.addEventListener('click', e => { if (e.target === els.build) closeBuild(); });
+    els.help.addEventListener('click', e => { if (e.target === els.help) closeHelp(); });
+    if (els.inventory) els.inventory.addEventListener('click', e => { if (e.target === els.inventory) closeInventory(); });
+    if (els.calendar) els.calendar.addEventListener('click', e => { if (e.target === els.calendar) closeCalendar(); });
+    if (els.infoModal) els.infoModal.addEventListener('click', e => { if (e.target === els.infoModal) els.infoModal.classList.add('hidden'); });
+  }
+
+  return {
+    init, refresh, setPrompt, promptVisible, positionPrompt, toast, float, showInfo,
+    anyPanelOpen, openMainMenu, closeMainMenu, openPauseMenu, closePauseMenu,
+    closeAllPanels, openShop, closeShop, openBuild, closeBuild, openHelp, closeHelp,
+    openInventory, closeInventory, openCalendar, closeCalendar,
+    openSettings, closeSettings, syncSettingsUI,
+    updateShop, updateBuild, resetGame,
+  };
+})();
+
+/* =========================================================
+   5. LÓGICA PRINCIPAL DO JOGO (game.js)
+   ========================================================= */
+const state = {
+  money: 30,
+  seeds: { alface: 4, tomate: 0, abobora: 0 },
+  selected: 'alface',
+  water: 10,
+  canCap: 10,
+  canLevel: 0,
+  day: 1,
+  time: 7 * 60,
+  plots: {},
+  structures: [],
+  chickens: [],
+  eggs: [],
+  exp: 0,
+  level: 1,
+  animals: {},
+  saddle: null,
+  muted: false,
+  shopOpen: false,
+  buildOpen: false,
+  helpOpen: false,
+  buildMode: null,
+  fade: 0,
+  sleeping: false,
+  hasMoto: false,
+  motoKey: false,
+  areaDesbloqueadas: [],
+  fishInventory: { truta: 0, carpa: 0, bagre: 0 },
+  playerName: 'Fazendeiro',
+  playerGender: 'masculino',
+  created: false,
+  weather: 'sol',
+  fishFood: 3,
+  fishFed: 0,
+  harvest: { alface: 0, tomate: 0, abobora: 0 },
+  touchSize: 'md',
+  forceTouch: false,
+};
+
+function gainExp(amount) {
+  state.exp += amount;
+  let nextLevelXp = state.level * 100;
+  while (state.exp >= nextLevelXp && state.level < 10) {
+    state.exp -= nextLevelXp;
+    state.level++;
+    nextLevelXp = state.level * 100;
+    UI.toast('Subiu para o nível ' + state.level + '! ⭐');
+    sfx('levelup');
+    if (state.level === 2) UI.toast('Nível 2: Curral e Porcos desbloqueados!');
+    if (state.level === 3) UI.toast('Nível 3: Pista de Terra desbloqueada!');
+    if (state.level === 5) {
+      UI.toast('Nível 5: Cavalos e Mota desbloqueados!');
+      state.motoKey = true;
+    }
+    if (state.level === 7) UI.toast('Nível 7: Terceiro campo desbloqueado!');
+  }
+  save();
+}
+
+function updateChickens(dt) {
+  for (const ch of state.chickens) {
+    if (ch.x === undefined) { ch.x = ch.tx * TILE + 8; ch.y = ch.ty * TILE + 12; }
+    ch.moveTimer = (ch.moveTimer || 0) - dt;
+    if (ch.moveTimer <= 0) {
+      ch.moveTimer = 1.2 + Math.random() * 2.2;
+      if (Math.random() < 0.65) {
+        const ang = Math.random() * Math.PI * 2;
+        ch.vx = Math.cos(ang) * 14;
+        ch.vy = Math.sin(ang) * 14;
+        ch.dir = ch.vx >= 0 ? 1 : -1;
+        ch.moving = true;
+      } else {
+        ch.vx = 0; ch.vy = 0; ch.moving = false;
+      }
+    }
+    if (ch.moving) {
+      const nx = ch.x + ch.vx * dt;
+      const ny = ch.y + ch.vy * dt;
+      const homeX = ch.tx * TILE + 8, homeY = ch.ty * TILE + 10;
+      if (Math.hypot(nx - homeX, ny - homeY) < 28 && !World.isSolid(Math.floor(nx / TILE), Math.floor(ny / TILE))) {
+        ch.x = nx; ch.y = ny;
+      } else {
+        ch.moving = false;
+      }
+    }
+
+    ch.layTimer -= dt;
+    if (ch.layTimer > 0) continue;
+    state.eggs.push({ x: ch.x, y: ch.y - 2, age: 0 });
+    ch.layTimer = 30;
+  }
+  for (let i = state.eggs.length - 1; i >= 0; i--) {
+    const e = state.eggs[i];
+    e.age += dt;
+    if (e.age > 25) { state.eggs.splice(i, 1); continue; }
+    const dx = Math.abs(e.x - player.x), dy = Math.abs(e.y - player.y);
+    if (dx < 14 && dy < 14) {
+      state.eggs.splice(i, 1);
+      state.money += 3;
+      UI.toast('+3 💰 (ovo)');
+      sfx('buy');
+      floatAt(e.x, e.y, '+3 💰', '#ffe08a');
+    }
+  }
+}
+
+function updateAnimals(dt) {
+  if (state.animals['1']) {
+    for (const pig of state.animals['1']) {
+      if (pig.x === undefined) { pig.x = pig.tx * TILE + 8; pig.y = pig.ty * TILE + 12; }
+      pig.moveTimer = (pig.moveTimer || 0) - dt;
+      if (pig.moveTimer <= 0) {
+        pig.moveTimer = 1.5 + Math.random() * 2.5;
+        if (Math.random() < 0.6) {
+          const ang = Math.random() * Math.PI * 2;
+          pig.vx = Math.cos(ang) * 11;
+          pig.vy = Math.sin(ang) * 11;
+          pig.dir = pig.vx >= 0 ? 1 : -1;
+          pig.moving = true;
+        } else {
+          pig.vx = 0; pig.vy = 0; pig.moving = false;
+        }
+      }
+      if (pig.moving) {
+        const nx = pig.x + pig.vx * dt;
+        const ny = pig.y + pig.vy * dt;
+        const homeX = pig.tx * TILE + 8, homeY = pig.ty * TILE + 12;
+        if (Math.hypot(nx - homeX, ny - homeY) < 26 && !World.isSolid(Math.floor(nx / TILE), Math.floor(ny / TILE))) {
+          pig.x = nx; pig.y = ny;
+        } else {
+          pig.moving = false;
+        }
+      }
+
+      pig.hunger += dt;
+      pig.trufaTimer = (pig.trufaTimer || 0) + dt;
+      if (pig.trufaTimer > 40 && pig.hunger < pig.maxHunger) {
+        pig.trufaTimer = 0;
+        state.money += 5;
+        UI.toast('+5 💰 (trufa de porco)');
+        sfx('buy');
+      }
+      if (pig.hunger > pig.maxHunger) pig.hunger = pig.maxHunger;
+    }
+  }
+  if (state.animals['5']) {
+    for (const horse of state.animals['5']) {
+      if (horse.saddled && state.saddle) {
+        horse.rx = player.x;
+        horse.ry = player.y;
+        continue;
+      }
+      if (horse.homeX === undefined) { horse.homeX = horse.rx; horse.homeY = horse.ry; }
+      horse.moveTimer = (horse.moveTimer || 0) - dt;
+      if (horse.moveTimer <= 0) {
+        horse.moveTimer = 1.8 + Math.random() * 2.5;
+        if (Math.random() < 0.55) {
+          const ang = Math.random() * Math.PI * 2;
+          horse.vx = Math.cos(ang) * 15;
+          horse.vy = Math.sin(ang) * 15;
+          horse.dir = horse.vx >= 0 ? 1 : -1;
+          horse.moving = true;
+        } else {
+          horse.vx = 0; horse.vy = 0; horse.moving = false;
+        }
+      }
+      if (horse.moving) {
+        const nx = horse.rx + horse.vx * dt;
+        const ny = horse.ry + horse.vy * dt;
+        if (Math.hypot(nx - horse.homeX, ny - horse.homeY) < 34 && !World.isSolid(Math.floor(nx / TILE), Math.floor(ny / TILE))) {
+          horse.rx = nx; horse.ry = ny;
+        } else {
+          horse.moving = false;
+        }
+      }
+    }
+  }
+}
+
+function updateAnimals(dt) {
+  if (state.animals['1']) {
+    for (const pig of state.animals['1']) {
+      pig.hunger += dt;
+      pig.trufaTimer = (pig.trufaTimer || 0) + dt;
+      if (pig.trufaTimer > 40 && pig.hunger < pig.maxHunger) {
+        pig.trufaTimer = 0;
+        state.money += 5;
+        UI.toast('+5 💰 (trufa de porco)');
+        sfx('buy');
+      }
+      if (pig.hunger > pig.maxHunger) pig.hunger = pig.maxHunger;
+    }
+  }
+}
+
+function feedPigs() {
+  if (!state.animals['1'] || state.animals['1'].length === 0) {
+    UI.toast('Você não tem porcos — construa um Curral');
+    return;
+  }
+  for (const pig of state.animals['1']) pig.hunger = 0;
+  sfx('buy');
+  UI.toast('Os porcos foram alimentados! 🐖');
+  save();
+}
+
+function mountHorse() {
+  if (!state.animals['5'] || state.animals['5'].length === 0) {
+    UI.toast('Você não tem cavalos — construa um Estábulo (nível 5)');
+    return;
+  }
+  const h = state.animals['5'][0];
+  h.saddled = !h.saddled;
+  state.saddle = h.saddled ? h : null;
+  sfx('buy');
+  UI.toast(h.saddled ? 'Cavalo selado! Use ⚡ / Shift para galopar' : 'Cavalo desselado');
+  save();
+}
+
+function updateFishes(dt) {
+  state.fishTimer = (state.fishTimer || 0) + dt;
+  if (state.fishTimer > 45) {
+    state.fishTimer = 0;
+    World.addFishToLake();
+  }
+}
+
+function upgradeCan() {
+  const price = 45 + 30 * state.canLevel;
+  if (state.money < price) {
+    UI.toast('Dinheiro insuficiente');
+    sfx('error');
+    return;
+  }
+  state.money -= price;
+  state.canLevel++;
+  state.canCap = 10 + 4 * state.canLevel;
+  state.water = state.canCap;
+  sfx('buy');
+  UI.toast('Regador maior! Capacidade: ' + state.canCap);
+  save();
+}
+
+function tryBuild() {
+  const id = state.buildMode;
+  if (!id) return;
+  const item = BUILD_MAP[id];
+  if (!item) return;
+  const t = targetTile();
+
+  const reqLevel = id === 'penn' ? 1 : id === 'track' ? 3 : (id === 'stables' || id === 'moto') ? 5 : 1;
+  if (state.level < reqLevel) {
+    UI.toast('Requer nível ' + reqLevel + ' para construir ' + item.name);
+    sfx('error');
+    return;
+  }
+  if (id === 'moto' && !state.motoKey) {
+    UI.toast('Desbloqueie a moto chegando ao nível 5');
+    sfx('error');
+    return;
+  }
+  if (!World.isBuildable(t.tx, t.ty)) {
+    UI.toast('Não dá para construir aqui');
+    sfx('error');
+    return;
+  }
+  if (state.money < item.price) {
+    UI.toast('Dinheiro insuficiente');
+    sfx('error');
+    return;
+  }
+
+  state.money -= item.price;
+  World.build(id, t.tx, t.ty);
+
+  if (id === 'coop') {
+    state.chickens.push(
+      { tx: t.tx, ty: t.ty, layTimer: 20 },
+      { tx: t.tx + 1, ty: t.ty, layTimer: 35 },
+      { tx: t.tx - 1, ty: t.ty, layTimer: 50 }
+    );
+    UI.toast('Celeiro construído! 3 galinhas adicionadas.');
+  }
+  if (id === 'penn' && state.level >= 1) {
+    if (!state.animals['1']) state.animals['1'] = [];
+    state.animals['1'].push({ type: 'pig', tx: t.tx, ty: t.ty, hunger: 0, maxHunger: 40 });
+    UI.toast('Curral construído! Porcos adicionados.');
+  }
+  if (id === 'stables' && state.level >= 5) {
+    if (!state.animals['5']) state.animals['5'] = [];
+    state.animals['5'].push({
+      type: 'horse',
+      rx: t.tx * TILE + 8, ry: t.ty * TILE + 8,
+      saddled: false,
+      baseY: (t.ty + 1) * TILE,
+    });
+    UI.toast('Estábulo construído! Cavalos adicionados.');
+  }
+  if (id === 'track' && state.level >= 3) {
+    UI.toast('Pista de moto construída!');
+    state.areaDesbloqueadas.push('track');
+  }
+  if (id === 'moto' && state.motoKey && state.level >= 5) {
+    state.hasMoto = true;
+    UI.toast('Mota adquirida! Segure ⚡ / Shift para acelerar.');
+  }
+
+  state.structures.push({ type: id, tx: t.tx, ty: t.ty });
+  state.buildMode = null;
+  sfx('build');
+  Render.burst(t.tx * TILE + 8, t.ty * TILE + 8, '#e8c060', 8);
+  save();
+}
+
+function feetTile() {
+  return {
+    tx: Math.floor(player.x / TILE),
+    ty: Math.floor((player.y - 3) / TILE),
+  };
+}
+
+function targetTile() {
+  const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[player.dir] || [0, 1];
+  const f = feetTile();
+  return { tx: f.tx + d[0], ty: f.ty + d[1] };
+}
+
+function nearWater() {
+  const f = feetTile();
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const c = World.get(f.tx + dx, f.ty + dy);
+      if (c === 'water' || c === 'well' || (c && c.startsWith('fish-'))) return true;
+    }
+  }
+  return false;
+}
+
+function nearDoor() {
+  const dx = player.x - 7.5 * TILE;
+  const dy = player.y - 9 * TILE;
+  return dx * dx + dy * dy < 22 * 22;
+}
+
+function interact() {
+  if (state.buildMode) { tryBuild(); return; }
+  if (nearDoor()) { sleep(); return; }
+  const t = interactTarget();
+  if (!t) return;
+  if (t.type === 'shop') { UI.openShop(); return; }
+  if (t.type === 'plot') plotAction(t.tx, t.ty);
+  if (t.type === 'fish') catchFish(t.tx, t.ty);
+  if (t.type === 'feedfish') feedFish();
+  if (t.type === 'feed') feedPigs();
+  if (t.type === 'horse') mountHorse();
+}
+
+function sleep() {
+  if (state.sleeping) return;
+  state.sleeping = true;
+  sfx('sleep');
+}
+
+function advanceDay() {
+  state.day++;
+  state.time = DAY_START;
+  state.weather = weatherForDay(state.day);
+  for (const key in state.plots) {
+    const p = state.plots[key];
+    const crop = CROPS[p.crop];
+    if (p.watered && p.stage < crop.days) {
+      // No frio cresce mais devagar (50% de chance de avançar estágio no dia seguinte)
+      if (state.weather === 'frio' && Math.random() < 0.5) {
+        UI.toast('❄️ O frio atrasou o crescimento de algumas plantas.');
+      } else {
+        p.stage++;
+      }
+      p.dryDays = 0;
+    } else if (!p.watered && p.stage < crop.days) {
+      // No calor a planta resseca mais rápido
+      const dryInc = state.weather === 'calor' ? 1.5 : 1;
+      p.dryDays = (p.dryDays || 0) + dryInc;
+      if (p.dryDays >= 2) {
+        delete state.plots[key];
+        UI.toast('🥀 Uma planta murchou por falta de água!');
+        continue;
+      }
+    }
+    p.watered = false;
+  }
+  save();
+  const w = WEATHERS[state.weather];
+  UI.toast('Dia ' + state.day + ' · ' + DAYS_OF_WEEK[(state.day - 1) % 7] + ' · ' + w.emoji + ' ' + w.name);
+  sfx('open');
+}
+
+function updateWeatherEffects() {
+  if (state.weather === 'chuva') {
+    for (const key in state.plots) state.plots[key].watered = true;
+  }
+}
+
+function plotAction(tx, ty) {
+  const key = tx + ',' + ty;
+  const plot = state.plots[key];
+
+  if (!plot) {
+    const id = state.selected;
+    const crop = CROPS[id];
+    if ((state.seeds[id] || 0) <= 0) {
+      UI.toast('Sem sementes de ' + crop.name + ' — compre na loja');
+      sfx('error');
+      return;
+    }
+    state.seeds[id]--;
+    state.plots[key] = { crop: id, stage: 0, watered: false, dryDays: 0 };
+    sfx('plant');
+    Render.burst(tx * TILE + 8, ty * TILE + 10, '#c9a56a', 6);
+    gainExp(2);
+    save();
+    return;
+  }
+
+  const crop = CROPS[plot.crop];
+
+  if (plot.stage >= crop.days) {
+    state.harvest[plot.crop] = (state.harvest[plot.crop] || 0) + 1;
+    delete state.plots[key];
+    sfx('harvest');
+    Render.burst(tx * TILE + 8, ty * TILE + 6, crop.fruit, 10);
+    floatAt(tx * TILE + 8, ty * TILE + 2, '+1 ' + crop.emoji, '#ffe08a');
+    UI.toast('Colheu ' + crop.name + '! Venda na loja 💰');
+    gainExp(5);
+    save();
+    return;
+  }
+
+  if (!plot.watered) {
+    if (state.water < 1) {
+      UI.toast('Regador vazio — encha no lago ou no poço');
+      sfx('error');
+      return;
+    }
+    state.water = Math.max(0, state.water - 1);
+    plot.watered = true;
+    sfx('water');
+    Render.burst(tx * TILE + 8, ty * TILE + 8, '#7fd3ff', 6);
+    save();
+    return;
+  }
+
+  UI.toast(crop.name + ': cresce no próximo dia');
+}
+
+function interactTarget() {
+  const f = feetTile();
+  if (World.get(f.tx, f.ty) === 'soil') return { type: 'plot', tx: f.tx, ty: f.ty };
+  const front = targetTile();
+  const frontC = World.get(front.tx, front.ty);
+  if (frontC === 'soil') return { type: 'plot', tx: front.tx, ty: front.ty };
+  if (frontC && frontC.indexOf('fish-') === 0) {
+    return { type: 'fish', tx: front.tx, ty: front.ty };
+  }
+  if (frontC === 'water' && state.fishFed < 3) return { type: 'feedfish' };
+  if (frontC === 'penn') return { type: 'feed' };
+  if (frontC === 'stables') return { type: 'horse' };
+  const dirs = [[0, 1], [1, 0], [-1, 0], [0, -1]];
+  for (const [dx, dy] of dirs) {
+    if (World.get(f.tx + dx, f.ty + dy) === 'shop') return { type: 'shop' };
+  }
+  return null;
+}
+
+function floatAt(wx, wy, text, color) {
+  const s = Render.worldToScreen(wx, wy);
+  UI.float(text, s.x, s.y, color);
+}
+
+function selectSeed(id) {
+  state.selected = id;
+  save();
+}
+
+function buySeed(id) {
+  const crop = CROPS[id];
+  if (state.money < crop.price) {
+    UI.toast('Dinheiro insuficiente');
+    sfx('error');
+    return;
+  }
+  state.money -= crop.price;
+  state.seeds[id] = (state.seeds[id] || 0) + 1;
+  sfx('buy');
+  save();
+}
+
+function sellHarvest(id) {
+  const crop = CROPS[id];
+  if (!crop) return;
+  if ((state.harvest[id] || 0) <= 0) {
+    UI.toast('Você não tem ' + crop.name + ' colhida');
+    sfx('error');
+    return;
+  }
+  state.harvest[id]--;
+  state.money += crop.sell;
+  sfx('buy');
+  UI.toast('Vendeu ' + crop.name + ' por ' + crop.sell + ' 💰');
+  save();
+}
+
+function sellFish(id) {
+  const fish = FISH[id];
+  if (!fish) return;
+  if ((state.fishInventory[id] || 0) <= 0) {
+    UI.toast('Você não tem ' + fish.name + ' — pesque no lago!');
+    sfx('error');
+    return;
+  }
+  state.fishInventory[id]--;
+  state.money += fish.priceSell;
+  sfx('buy');
+  UI.toast('Vendeu ' + fish.name + ' por ' + fish.priceSell + ' 💰');
+  save();
+}
+
+function catchFish(tx, ty) {
+  if (state.fishFed <= 0) {
+    UI.toast('Os peixes estão com fome! Compre ração na loja e alimente o lago.');
+    sfx('error');
+    return false;
+  }
+  const kind = World.get(tx, ty);
+  if (!kind || kind.indexOf('fish-') !== 0) return false;
+  const fishId = kind.replace('fish-', '');
+  if (!FISH[fishId]) return false;
+  state.fishInventory[fishId] = (state.fishInventory[fishId] || 0) + 1;
+  state.fishFed = Math.max(0, state.fishFed - 1);
+  World.set(tx, ty, 'water');
+  sfx('buy');
+  UI.toast('Pescou ' + FISH[fishId].name + '! Venda na loja.');
+  floatAt(tx * TILE + 8, ty * TILE + 8, '🎣', '#7fd3ff');
+  save();
+  return true;
+}
+
+function feedFish() {
+  if (state.fishFood <= 0) {
+    UI.toast('Sem ração! Compre ração na loja.');
+    sfx('error');
+    return;
+  }
+  state.fishFood--;
+  state.fishFed = Math.min(10, state.fishFed + 4);
+  sfx('water');
+  UI.toast('Peixes alimentados! Agora dá pra pescar 🐟');
+  save();
+}
+
+function buyFishFood() {
+  const price = 10;
+  if (state.money < price) {
+    UI.toast('Dinheiro insuficiente');
+    sfx('error');
+    return;
+  }
+  state.money -= price;
+  state.fishFood++;
+  sfx('buy');
+  UI.toast('Comprou 1 ração para peixes 🌾');
+  save();
+}
+
+function startBuild(id) {
+  UI.closeBuild();
+  state.buildMode = id;
+  sfx('open');
+}
+
+function cancelBuild() {
+  state.buildMode = null;
+}
+
+function toggleMute() {
+  state.muted = !state.muted;
+  if (!state.muted) sfx('open');
+  save();
+}
+
+function restart() {
+  UI.showInfo(
+    '⚠️ Recomeçar do zero',
+    'Tem certeza que deseja apagar todo o seu progresso e iniciar uma nova fazenda?',
+    () => {
+      try { localStorage.removeItem(SAVE_KEY); } catch (err) {}
+      UI.resetGame();
+      UI.toast('Jogo reiniciado!');
+    }
+  );
+}
+
+function updatePrompt() {
+  if (UI.anyPanelOpen() || state.sleeping) { UI.setPrompt(null); return; }
+
+  if (state.buildMode) {
+    const item = BUILD_MAP[state.buildMode];
+    if (!item) { UI.setPrompt(null); return; }
+    UI.setPrompt('🖐️ / <kbd>E</kbd> construir ' + item.name + ' (' + item.price + ' 💰)');
+    return;
+  }
+
+  if (nearDoor()) { UI.setPrompt('🖐️ / <kbd>E</kbd> dormir'); return; }
+
+  const t = interactTarget();
+  if (t && t.type === 'shop') { UI.setPrompt('🖐️ / <kbd>E</kbd> abrir loja'); return; }
+  if (t && t.type === 'fish') {
+    UI.setPrompt(state.fishFed > 0 ? '🖐️ / <kbd>E</kbd> pescar 🐟' : 'Peixes com fome — alimente com 🖐️');
+    return;
+  }
+  if (t && t.type === 'feedfish') { UI.setPrompt('🖐️ / <kbd>E</kbd> alimentar peixes 🐟'); return; }
+  if (t && t.type === 'feed') { UI.setPrompt('🖐️ / <kbd>E</kbd> alimentar porcos 🐖'); return; }
+  if (t && t.type === 'horse') {
+    const h = state.animals['5'] && state.animals['5'][0];
+    UI.setPrompt(h && h.saddled ? '🖐️ / <kbd>E</kbd> desselar cavalo' : '🖐️ / <kbd>E</kbd> selar cavalo 🐎');
+    return;
+  }
+  if (t && t.type === 'plot') {
+    const key = t.tx + ',' + t.ty;
+    const plot = state.plots[key];
+    if (!plot) {
+      const crop = CROPS[state.selected];
+      const n = state.seeds[state.selected] || 0;
+      if (n > 0) UI.setPrompt('🖐️ / <kbd>E</kbd> plantar ' + crop.emoji + ' ' + crop.name + ' (' + n + ')');
+      else UI.setPrompt('Sem sementes — visite a loja');
+      return;
+    }
+    const crop = CROPS[plot.crop];
+    if (plot.stage >= crop.days) { UI.setPrompt('🖐️ / <kbd>E</kbd> colher ' + crop.emoji + ' +' + crop.sell + ' 💰'); return; }
+    if (!plot.watered) { UI.setPrompt('🖐️ / <kbd>E</kbd> regar ' + crop.name); return; }
+    UI.setPrompt(crop.name + ' crescendo — durma para passar o dia');
+    return;
+  }
+  if (nearWater() && state.water < state.canCap) { UI.setPrompt('💧 Enchendo o regador…'); return; }
+  UI.setPrompt(null);
+}
+
+/* ---------- Jogador, Teclado e Controles Touch ---------- */
+const player = { x: 7.5 * TILE, y: 9.6 * TILE, dir: 'down', moving: false, walk: 0 };
+const keys = Object.create(null);
+const touchState = { x: 0, y: 0, sprint: false };
+
+function clearKeys() {
+  for (const k in keys) keys[k] = false;
+  touchState.x = 0;
+  touchState.y = 0;
+  touchState.sprint = false;
+}
+
+function unlockAudio() {
+  const a = audioCtx();
+  if (a && a.state === 'suspended') a.resume();
+}
+
+window.addEventListener('keydown', onKeyDown);
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', clearKeys);
+window.addEventListener('pointerdown', unlockAudio);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
+
+function onKeyDown(e) {
+  const code = e.code;
+  if (code === 'Space' || code.indexOf('Arrow') === 0) e.preventDefault();
+  unlockAudio();
+  if (keys[code]) return;
+  keys[code] = true;
+
+  if (code === 'KeyM') { toggleMute(); return; }
+  if (code === 'KeyH') { if (!UI.anyPanelOpen()) UI.openHelp(); return; }
+
+  const mainMenu = document.getElementById('main-menu');
+  if (mainMenu && !mainMenu.classList.contains('hidden')) return;
+
+  if (UI.anyPanelOpen()) {
+    if (code === 'Escape') {
+      if (state.buildMode) cancelBuild();
+      else UI.closeAllPanels();
+      return;
+    }
+    if (state.helpOpen && (code === 'KeyE' || code === 'Space')) UI.closeHelp();
+    if (state.shopOpen && (code === 'KeyE' || code === 'Space')) UI.closeShop();
+    if (state.buildOpen && code === 'KeyB') UI.closeBuild();
+    if (code === 'KeyI') UI.closeInventory();
+    if (code === 'KeyC') UI.closeCalendar();
+    return;
+  }
+
+  if (code === 'Escape') {
+    if (state.buildMode) { cancelBuild(); return; }
+    UI.openPauseMenu();
+    return;
+  }
+  if (state.buildMode) {
+    if (code === 'KeyE' || code === 'Space') tryBuild();
+    else if (code === 'KeyB') { cancelBuild(); UI.openBuild(); }
+    return;
+  }
+  if (code === 'KeyE' || code === 'Space') { interact(); return; }
+  if (code === 'KeyB') { UI.openBuild(); return; }
+  if (code === 'KeyI') { UI.openInventory(); return; }
+  if (code === 'KeyC') { UI.openCalendar(); return; }
+  if (code.indexOf('Digit') === 0) {
+    const n = parseInt(code.slice(5), 10) - 1;
+    if (n >= 0 && n < CROP_LIST.length) selectSeed(CROP_LIST[n].id);
+  }
+}
+
+function playerBox() {
+  return { x0: player.x - 4, x1: player.x + 4, y0: player.y - 7, y1: player.y - 1 };
+}
+
+function boxHitsSolid(b) {
+  const x0 = Math.floor(b.x0 / TILE);
+  const x1 = Math.floor((b.x1 - 0.001) / TILE);
+  const y0 = Math.floor(b.y0 / TILE);
+  const y1 = Math.floor((b.y1 - 0.001) / TILE);
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
+      if (World.isSolid(tx, ty)) return true;
+    }
+  }
+  return false;
+}
+
+function movePlayer(dx, dy) {
+  const isSprinting = keys.ShiftLeft || keys.ShiftRight || touchState.sprint;
+  const gallop = (state.hasMoto || state.saddle) && isSprinting;
+  const speed = gallop ? 145 : (isSprinting ? 98 : 64);
+  player.x += dx * speed * dtGlobal;
+  if (boxHitsSolid(playerBox())) player.x -= dx * speed * dtGlobal;
+  player.y += dy * speed * dtGlobal;
+  if (boxHitsSolid(playerBox())) player.y -= dy * speed * dtGlobal;
+  player.x = clamp(player.x, 8, WORLD_W - 8);
+  player.y = clamp(player.y, 12, WORLD_H - 6);
+}
+
+let dtGlobal = 0.016;
+let gameRunning = false;
+
+function update(dt) {
+  dtGlobal = dt;
+  const target = state.sleeping ? 1 : 0;
+  if (state.fade !== target) {
+    const step = dt / 0.35;
+    if (state.fade < target) state.fade = Math.min(target, state.fade + step);
+    else state.fade = Math.max(target, state.fade - step);
+  }
+  if (state.sleeping && state.fade >= 1) {
+    advanceDay();
+    state.sleeping = false;
+  }
+
+  if (UI.anyPanelOpen() || state.sleeping) { player.moving = false; return; }
+
+  state.time += dt * (DAY_END - DAY_START) / DAY_REAL_SECONDS;
+  if (state.time >= DAY_END) advanceDay();
+
+  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchState.x;
+  let my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + touchState.y;
+  const len = Math.hypot(mx, my);
+  player.moving = len > 0.12;
+  if (len > 0.12) {
+    if (len > 1) {
+      mx /= len;
+      my /= len;
+    }
+    player.dir = Math.abs(mx) > Math.abs(my) ? (mx > 0 ? 'right' : 'left') : (my > 0 ? 'down' : 'up');
+    const run = keys.ShiftLeft || keys.ShiftRight || touchState.sprint;
+    player.walk += dt * (run ? 13 : 9);
+    movePlayer(mx, my);
+  }
+
+  if (nearWater() && state.water < state.canCap) {
+    state.water = Math.min(state.canCap, state.water + dt * 4);
+  }
+
+  updateChickens(dt);
+  updateAnimals(dt);
+  updateFishes(dt);
+  updateWeatherEffects();
+
+  updatePrompt();
+}
+
+function initMobileControls() {
+  const joyZone = document.getElementById('joy-zone');
+  const joyStick = document.getElementById('joy-stick');
+  const btnAction = document.getElementById('mob-action');
+  const btnSprint = document.getElementById('mob-sprint');
+  const btnBuild = document.getElementById('mob-build');
+  const btnPause = document.getElementById('btn-pause');
+
+  let joyTouchId = null;
+  const maxDist = 34;
+
+  function updateStick(clientX, clientY) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxDist) {
+      dx = (dx / dist) * maxDist;
+      dy = (dy / dist) * maxDist;
+    }
+    joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+    touchState.x = dx / maxDist;
+    touchState.y = dy / maxDist;
+  }
+
+  function resetStick() {
+    joyTouchId = null;
+    joyStick.style.transform = 'translate(0px, 0px)';
+    touchState.x = 0;
+    touchState.y = 0;
+  }
+
+  if (joyZone) {
+    joyZone.addEventListener('touchstart', e => {
+      e.preventDefault();
+      unlockAudio();
+      if (joyTouchId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        joyTouchId = t.identifier;
+        updateStick(t.clientX, t.clientY);
+      }
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === joyTouchId) {
+          updateStick(t.clientX, t.clientY);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    const endTouch = e => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          resetStick();
+          break;
+        }
+      }
+    };
+    joyZone.addEventListener('touchend', endTouch);
+    joyZone.addEventListener('touchcancel', endTouch);
+  }
+
+  if (btnAction) {
+    btnAction.addEventListener('touchstart', e => {
+      e.preventDefault();
+      unlockAudio();
+      if (!UI.anyPanelOpen() && !state.sleeping) interact();
+    }, { passive: false });
+  }
+
+  if (btnSprint) {
+    btnSprint.addEventListener('touchstart', e => {
+      e.preventDefault();
+      touchState.sprint = true;
+      btnSprint.classList.add('active');
+    }, { passive: false });
+
+    const stopSprint = () => {
+      touchState.sprint = false;
+      btnSprint.classList.remove('active');
+    };
+    btnSprint.addEventListener('touchend', stopSprint);
+    btnSprint.addEventListener('touchcancel', stopSprint);
+  }
+
+  if (btnBuild) {
+    btnBuild.addEventListener('touchstart', e => {
+      e.preventDefault();
+      unlockAudio();
+      if (state.buildMode) {
+        cancelBuild();
+        UI.toast('Construção cancelada');
+      } else if (!UI.anyPanelOpen()) {
+        UI.openBuild();
+      }
+    }, { passive: false });
+  }
+
+  if (btnPause) {
+    btnPause.addEventListener('click', () => {
+      if (!UI.anyPanelOpen()) UI.openPauseMenu();
+    });
+  }
+}
+
+/* ---------- Salvar / Carregar ---------- */
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v: 1,
+      money: state.money,
+      seeds: state.seeds,
+      selected: state.selected,
+      water: Math.round(state.water * 10) / 10,
+      canLevel: state.canLevel,
+      day: state.day,
+      time: state.time,
+      plots: state.plots,
+      structures: state.structures,
+      chickens: state.chickens,
+      eggs: state.eggs,
+      exp: state.exp,
+      level: state.level,
+      animals: state.animals,
+      saddle: state.saddle,
+      hasMoto: state.hasMoto,
+      motoKey: state.motoKey,
+      areaDesbloqueadas: state.areaDesbloqueadas,
+      fishInventory: state.fishInventory,
+      player: { x: player.x, y: player.y, dir: player.dir },
+      muted: state.muted,
+      playerName: state.playerName,
+      playerGender: state.playerGender,
+      created: state.created,
+      weather: state.weather,
+      fishFood: state.fishFood,
+      fishFed: state.fishFed,
+      harvest: state.harvest,
+      touchSize: state.touchSize,
+      forceTouch: state.forceTouch,
+    }));
+  } catch (err) {}
+}
+
+function load() {
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); }
+  catch (err) { data = null; }
+  if (!data || data.v !== 1) return;
+
+  World.initMap();
+  state.plots = {};
+  state.structures = [];
+  state.chickens = [];
+  state.eggs = [];
+  state.animals = {};
+  state.areaDesbloqueadas = [];
+  state.fishInventory = { truta: 0, carpa: 0, bagre: 0 };
+
+  if (typeof data.money === 'number') state.money = Math.max(0, data.money);
+  if (data.seeds) for (const id in CROPS) state.seeds[id] = Math.max(0, data.seeds[id] | 0);
+  if (CROPS[data.selected]) state.selected = data.selected;
+  if (typeof data.canLevel === 'number') state.canLevel = Math.max(0, data.canLevel | 0);
+  state.canCap = 10 + 4 * state.canLevel;
+  if (typeof data.water === 'number') state.water = clamp(data.water, 0, state.canCap);
+  if (typeof data.day === 'number') state.day = Math.max(1, data.day | 0);
+  if (typeof data.time === 'number') state.time = clamp(data.time, DAY_START, DAY_END - 1);
+  if (typeof data.exp === 'number') state.exp = data.exp;
+  if (typeof data.level === 'number') state.level = data.level;
+  if (data.plots) {
+    for (const key in data.plots) {
+      const p = data.plots[key];
+      if (!p || !CROPS[p.crop]) continue;
+      state.plots[key] = { crop: p.crop, stage: clamp(p.stage | 0, 0, CROPS[p.crop].days), watered: !!p.watered, dryDays: p.dryDays || 0 };
+    }
+  }
+  if (Array.isArray(data.structures)) {
+    for (const s of data.structures) {
+      if (!s || !BUILD_MAP[s.type]) continue;
+      if (World.build(s.type, s.tx, s.ty)) state.structures.push({ type: s.type, tx: s.tx, ty: s.ty });
+    }
+  }
+  if (Array.isArray(data.chickens)) state.chickens = data.chickens;
+  if (Array.isArray(data.eggs)) state.eggs = data.eggs;
+  if (data.animals) state.animals = data.animals;
+  if (data.fishInventory) state.fishInventory = Object.assign({ truta: 0, carpa: 0, bagre: 0 }, data.fishInventory);
+  state.saddle = data.saddle || null;
+  state.hasMoto = !!data.hasMoto;
+  state.motoKey = !!data.motoKey;
+  state.areaDesbloqueadas = data.areaDesbloqueadas || [];
+  if (data.player && typeof data.player.x === 'number') {
+    player.x = clamp(data.player.x, 8, WORLD_W - 8);
+    player.y = clamp(data.player.y, 12, WORLD_H - 6);
+    if (['up', 'down', 'left', 'right'].indexOf(data.player.dir) >= 0) player.dir = data.player.dir;
+  }
+  state.muted = !!data.muted;
+  state.playerName = data.playerName || 'Fazendeiro';
+  state.playerGender = data.playerGender || 'masculino';
+  state.created = !!data.created;
+  state.weather = data.weather || weatherForDay(state.day);
+  if (data.harvest) state.harvest = Object.assign({ alface: 0, tomate: 0, abobora: 0 }, data.harvest);
+  if (data.fishFood !== undefined) state.fishFood = Math.max(0, data.fishFood | 0);
+  if (data.fishFed !== undefined) state.fishFed = Math.max(0, data.fishFed | 0);
+  if (data.touchSize) state.touchSize = data.touchSize;
+  state.forceTouch = !!data.forceTouch;
+  UI.syncSettingsUI();
+}
+
+/* ---------- Loop Principal ---------- */
+let lastFrame = performance.now();
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (gameRunning) {
+    update(dt);
+    Render.draw(now / 1000, dt);
+    UI.refresh();
+  }
+  requestAnimationFrame(frame);
+}
+
+function startGame() {
+  gameRunning = true;
+  lastFrame = performance.now();
+}
+
+function pauseGame() {
+  gameRunning = false;
+}
+
+window.onload = function () {
+  UI.init();
+  initMobileControls();
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (saved) {
+      if (saved.touchSize) state.touchSize = saved.touchSize;
+      state.forceTouch = !!saved.forceTouch;
+      state.muted = !!saved.muted;
+    }
+  } catch (e) {}
+  UI.syncSettingsUI();
+  UI.refresh();
+  requestAnimationFrame(frame);
+  setInterval(save, 5000);
+  window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+};
+</script>
+</body>
+</html>
